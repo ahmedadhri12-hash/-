@@ -27,6 +27,7 @@
 - Overdue-boxes alert threshold default: 10 days (owner-editable setting).
 - Photos: JPEG, longest side 1280 px, quality 70, must be < 900 KB, stored as a Firestore `Blob` in `photos/{id}`; never loaded in lists.
 - Worker login: username + password; Firebase email = `<username>@agency.local`.
+- Founder credit: photo `app/assets/images/founder.jpg` (circular, 72 px) with the text `تصميم أحمد عذري` beside it, shown at the bottom of the login screen (Task 6) and in an "حول التطبيق" section of settings (Task 14).
 
 ## Review Focus
 
@@ -253,7 +254,7 @@ Rule set (helpers `isOwner()` = `get(/settings/app).data.ownerUid == request.aut
   - `class AuthService { Future<void> signIn(String username, String password); Future<void> signOut(); Future<void> setupOwner(String username, String password, String displayName); Future<void> createWorker(String username, String password, String displayName); Future<void> deactivateWorker(String uid); }` — `createWorker` uses `Firebase.initializeApp(name: 'secondary', options: Firebase.app().options)` so the owner stays signed in.
   - Providers: `currentUserProvider: StreamProvider<AppUser?>`, `isOwnerProvider: Provider<bool>`, `repoProvider`.
   - `String usernameToEmail(String u)` → `'${u.trim().toLowerCase()}@agency.local'`.
-- [ ] **Step 1: Write failing tests:** `usernameToEmail('Ali ') == 'ali@agency.local'`; worker role → navigating to `/money/payments` redirects to `/`; home for worker shows no `S.moneySection` widget; owner sees it.
+- [ ] **Step 1: Write failing tests:** login screen shows `Image.asset('assets/images/founder.jpg')` and `find.text('تصميم أحمد عذري')`; `usernameToEmail('Ali ') == 'ali@agency.local'`; worker role → navigating to `/money/payments` redirects to `/`; home for worker shows no `S.moneySection` widget; owner sees it.
 - [ ] **Step 2:** `cd app && flutter test <task test files>` → FAIL. **Step 3:** Implement (first launch with no `settings/app` → owner setup screen; requires internet, show `S.needInternetFirstTime`). **Step 4:** Same command → PASS.
 - [ ] **Step 5:** Commit `feat: auth, owner setup and worker accounts`.
 
@@ -358,7 +359,7 @@ Owner home (mockup screen 1): period chips (اليوم / الجمعة / الشه
 
 Owner settings: start new season (name, start date → sets `activeSeasonId`; all new docs carry it); varieties and expense categories lists (add only, hide via `active:false`); overdue days. Season period chip uses `[season.startDate, nextSeason.startDate)`. Old-season movements remain editable; balances recompute automatically.
 
-- [ ] **Step 1: Write failing tests:** starting "موسم 2027" makes new movements carry its id; a farmer who was owed 862 in 2026 still shows يسالني 862.000 د after the new season; season chip summary excludes 2026 deliveries.
+- [ ] **Step 1: Write failing tests:** settings shows a `حول التطبيق` section with the founder photo and `تصميم أحمد عذري`; starting "موسم 2027" makes new movements carry its id; a farmer who was owed 862 in 2026 still shows يسالني 862.000 د after the new season; season chip summary excludes 2026 deliveries.
 - [ ] **Step 2:** `cd app && flutter test <task test files>` → FAIL. **Step 3:** Implement. **Step 4:** Same command → PASS. **Step 5:** Commit `feat: seasons and settings`.
 
 ### Task 15: Release APK and Arabic setup guide
