@@ -166,6 +166,10 @@ StreamProvider<T> _operational<T>(
 
 final farmersProvider = _operational<List<Farmer>>(const [], (r) => r.farmers());
 final buyersProvider = _operational<List<Buyer>>(const [], (r) => r.buyers());
+final numberOwnersProvider = _operational<Map<int, String>>(
+  const {},
+  (r) => r.numberOwners(),
+);
 final movementsProvider = _operational<List<Movement>>(
   const [],
   (r) => r.movements(),

@@ -118,6 +118,17 @@ class AgencyRepository {
     },
   );
 
+  /// number -> farmerId from the guard docs. A farmer whose own id is not the
+  /// holder of their number lost the race on sync (duplicate number).
+  Stream<Map<int, String>> numberOwners() =>
+      _col(Paths.farmerNumbers).snapshots().map(
+        (s) => {
+          for (final d in s.docs)
+            if (int.tryParse(d.id) != null)
+              int.parse(d.id): (d.data()['farmerId'] as String?) ?? '',
+        },
+      );
+
   // One shared Firestore listener on movementPrices for both price streams.
   StreamController<QuerySnapshot<_Json>>? _priceHub;
   StreamSubscription<QuerySnapshot<_Json>>? _priceSub;

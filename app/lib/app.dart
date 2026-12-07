@@ -7,6 +7,12 @@ import 'strings.dart';
 import 'theme.dart';
 import 'ui/auth/login_screen.dart';
 import 'ui/auth/owner_setup_screen.dart';
+import 'ui/buyers/buyer_file_screen.dart';
+import 'ui/buyers/buyer_form_screen.dart';
+import 'ui/buyers/buyers_list_screen.dart';
+import 'ui/farmers/farmer_file_screen.dart';
+import 'ui/farmers/farmer_form_screen.dart';
+import 'ui/farmers/farmers_list_screen.dart';
 import 'ui/placeholders.dart';
 import 'ui/settings/settings_screen.dart';
 
@@ -125,6 +131,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/money/payments',
         builder: (_, _) => const PaymentsPlaceholder(),
+      ),
+      GoRoute(path: '/farmers', builder: (_, _) => const FarmersListScreen()),
+      GoRoute(path: '/farmers/new', builder: (_, _) => const FarmerFormScreen()),
+      GoRoute(
+        path: '/farmers/:id',
+        builder: (_, st) => FarmerFileScreen(farmerId: st.pathParameters['id']!),
+      ),
+      GoRoute(path: '/buyers', builder: (_, _) => const BuyersListScreen()),
+      GoRoute(path: '/buyers/new', builder: (_, _) => const BuyerFormScreen()),
+      GoRoute(
+        path: '/buyers/:id',
+        builder: (_, st) => BuyerFileScreen(buyerId: st.pathParameters['id']!),
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
     ],

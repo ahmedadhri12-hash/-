@@ -52,4 +52,46 @@ class S {
 
   // Write errors surfaced by the app-level listener
   static String writeFailed(String reason) => 'ما تسجّلش: $reason';
+
+  // Farmers and buyers
+  static const farmersTitle = 'الفلاحة';
+  static const buyersTitle = 'المشترين';
+  static const addFarmer = 'زيد فلاح';
+  static const addBuyer = 'زيد مشتري';
+  static const searchFarmers = 'قلّب بالنومرو ولا الاسم';
+  static const noFarmers = 'ما فما حتى فلاح';
+  static const noBuyers = 'ما فما حتى مشتري';
+  static const farmerNumber = 'نومرو';
+  static String farmerHeader(int number, String name) => 'نومرو $number — $name';
+  static const name = 'الاسم';
+  static const phone = 'التليفون';
+  static const address = 'العنوان';
+  static const numberTaken = 'النومرو هذا مأخوذ';
+  static const duplicateNumber = 'نومرو مكرّر';
+  static const numberInvalid = 'نومرو غالط';
+  static const call = 'اتصل';
+  static const boxesTitle = 'الصناديق';
+  static const boxesTaken = 'هزّ';
+  static const boxesHeld = 'باقي عندو';
+  static const deliveriesTitle = 'المخاطر';
+  static const noDeliveries = 'ما فما حتى مخطر';
+  static String deliveryN(int n) => 'المخطر $n';
+  static String netLabel(String kg) => 'صافي $kg';
+  static String pricePerKg(String money) => 'السوم $money';
+  static const noPriceYet = 'ما تحطّش السوم';
+  static const accountTitle = 'الحساب';
+  static const accountTotal = 'الجملة';
+  static const accountPaid = 'خلّصتو';
+  static const iOweHim = 'يسالني';
+  static const buyerType = 'النوع';
+  static const buyerFactory = 'معمل';
+  static const buyerPerson = 'شخص';
+  static const trucksTitle = 'الكاميونات';
+  static const noTrucks = 'ما فما حتى كاميو';
+  static String boxesCount(int n) => '$n صندوق';
+  static const factoryWeight = 'وزن المعمل';
+  static const saleValue = 'قيمة البيع';
+  static const buyerPaid = 'خلّص';
+  static const owesMe = 'نسالو';
+  static const awaitingFactoryWeight = 'ما جاش وزن المعمل';
 }

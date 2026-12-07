@@ -34,6 +34,14 @@ class HomePlaceholder extends ConsumerWidget {
             title: Text(session.user?.displayName ?? ''),
             subtitle: Text(session.isOwner ? S.roleOwner : S.roleWorker),
           ),
+          ListTile(
+            title: const Text(S.farmersTitle),
+            onTap: () => context.go('/farmers'),
+          ),
+          ListTile(
+            title: const Text(S.buyersTitle),
+            onTap: () => context.go('/buyers'),
+          ),
           // Money screens exist for the owner only.
           if (session.isOwner)
             Card(
