@@ -247,9 +247,12 @@ class AgencyRepository {
     _history(b, collection, id, 1, data);
   }
 
-  /// Writes the whole doc as (stored version + 1): meta from the current doc,
-  /// the rest from current + [changes] (null value = field removed), or only
+  /// Writes the doc as (stored version + 1): meta from the current doc, the
+  /// rest from current + [changes] (null value = field removed), or only
   /// [changes] when [replace]. The history snapshot is the same map.
+  /// createdAt is never written: it is immutable under the security rules,
+  /// and a doc created offline reads it back as null (pending server time),
+  /// so the edit is an update of every other field (dropped ones deleted).
   /// Commits unless [into] is given (the caller commits then).
   Future<void> _amend(
     String collection,
@@ -265,12 +268,16 @@ class AgencyRepository {
     for (final k in _metaKeys) {
       if (current.containsKey(k)) doc[k] = current[k];
     }
-    // A pending server timestamp reads back as null in the local cache.
-    doc['createdAt'] ??= FieldValue.serverTimestamp();
     changes.forEach((k, v) => v == null ? doc.remove(k) : doc[k] = v);
-    doc['version'] = next;
+    doc
+      ..remove('createdAt')
+      ..['version'] = next;
     final b = into ?? db.batch();
-    b.set(_col(collection).doc(id), doc);
+    b.update(_col(collection).doc(id), {
+      for (final k in current.keys)
+        if (k != 'createdAt' && !doc.containsKey(k)) k: FieldValue.delete(),
+      ...doc,
+    });
     _history(b, collection, id, next, doc);
     if (into == null) _commit(b);
   }

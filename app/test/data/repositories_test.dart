@@ -274,6 +274,42 @@ void main() {
     expect(h['version'], 2);
   });
 
+  test('edits never rewrite createdAt (rules keep it immutable)', () async {
+    final created = Timestamp.fromDate(DateTime.utc(2026, 11, 2, 8));
+    final stored = <String, dynamic>{
+      'kind': 'delivery',
+      'date': Timestamp.fromDate(DateTime(2026, 11, 3)),
+      'boxCount': 10,
+      'note': '',
+      'createdBy': 'u1',
+      'seasonId': 's1',
+      'status': 'active',
+      'version': 1,
+    };
+    // Synced doc: createdAt kept exactly.
+    await db.doc('movements/m1').set({...stored, 'createdAt': created});
+    // Doc created offline: its server timestamp is still pending and reads
+    // back as null. The edit must not stamp a new one.
+    await db.doc('movements/m2').set({...stored, 'createdAt': null});
+    await pumpEventQueue();
+    await repo.cancel('movements', 'm1', 1);
+    await repo.cancel('movements', 'm2', 1);
+    final m1 = await doc('movements/m1');
+    expect(m1!['createdAt'], created);
+    expect(m1['status'], 'cancelled');
+    final m2 = await doc('movements/m2');
+    expect(m2!['createdAt'], isNull);
+    expect(m2['version'], 2);
+
+    await db.doc('settings/app').set({'ownerUid': 'u1', 'overdueDays': 10});
+    await pumpEventQueue();
+    await repo.setOverdueDays(12);
+    final s = await doc('settings/app');
+    expect(s!.containsKey('createdAt'), isFalse);
+    expect(s['version'], 2);
+    expect((await doc('history/settings_app_2'))!['data']['overdueDays'], 12);
+  });
+
   test('second ShipmentPrice replaces saleLines', () async {
     await pumpEventQueue();
     final id = await repo.addMovement(_delivery());
