@@ -177,11 +177,16 @@ class Movement {
 
   bool get isCancelled => status == 'cancelled';
 
-  /// Null when gross/tare are absent; otherwise the netGrams() rule.
+  /// Null when gross/tare are absent or the stored data yields a negative net
+  /// (forms validate with units.netGrams, which throws).
   int? get netGrams {
     final g = grossGrams, t = tareGrams;
     if (g == null || t == null) return null;
-    return units.netGrams(grossGrams: g, boxCount: boxCount, tareGrams: t);
+    try {
+      return units.netGrams(grossGrams: g, boxCount: boxCount, tareGrams: t);
+    } on units.NegativeNetException {
+      return null;
+    }
   }
 
   factory Movement.fromMap(Map<String, dynamic> m) => Movement(

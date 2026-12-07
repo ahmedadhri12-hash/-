@@ -59,6 +59,22 @@ void main() {
     expect(noWeights.netGrams, isNull);
   });
 
+  test('netGrams getter returns null on stored bad data (negative net)', () {
+    final bad = Movement(
+      id: 'm4',
+      kind: MovementKind.delivery,
+      date: DateTime(2026, 12, 7),
+      seasonId: 's1',
+      farmerId: 'f1',
+      buyerId: 'b1',
+      boxCount: 10,
+      tareGrams: 2000,
+      grossGrams: 10000,
+      createdBy: 'u1',
+    );
+    expect(bad.netGrams, isNull);
+  });
+
   test('isCancelled', () {
     expect(delivery.isCancelled, isFalse);
     expect(shipment.isCancelled, isTrue);

@@ -1,0 +1,84 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:date_agency/domain/box_balances.dart';
+import 'package:date_agency/domain/models.dart';
+
+int _n = 0;
+Movement mv(MovementKind kind, int boxes,
+    {String? farmer, String? buyer, String status = 'active'}) {
+  _n++;
+  return Movement(
+    id: 'm$_n',
+    kind: kind,
+    date: DateTime(2026, 12, 7),
+    seasonId: 's1',
+    farmerId: farmer,
+    buyerId: buyer,
+    boxCount: boxes,
+    status: status,
+    createdBy: 'u1',
+  );
+}
+
+void main() {
+  List<Movement> scenario() => [
+        mv(MovementKind.factoryBoxesIn, 100, buyer: 'F'),
+        mv(MovementKind.farmerBoxesOut, 50, farmer: 'A', buyer: 'F'),
+        mv(MovementKind.delivery, 10, farmer: 'A', buyer: 'F'),
+        mv(MovementKind.delivery, 5, farmer: 'A', buyer: 'F'),
+        mv(MovementKind.delivery, 10, farmer: 'A', buyer: 'F'),
+        mv(MovementKind.farmerEmptyReturn, 3, farmer: 'A', buyer: 'F'),
+        mv(MovementKind.boxesLost, 2, farmer: 'A', buyer: 'F'),
+        mv(MovementKind.shipment, 20, buyer: 'F'),
+        mv(MovementKind.factoryBoxesReturn, 10, buyer: 'F'),
+      ];
+
+  void expectScenario(Map<String, FactoryBoxBalance> r) {
+    final f = r['F']!;
+    expect(f.owedToFactory, 70);
+    expect(f.emptyInAgency, 43);
+    expect(f.withFarmers, 20);
+    expect(f.fullInAgency, 5);
+    expect(f.lost, 2);
+  }
+
+  test('factory scenario', () {
+    expectScenario(boxBalancesByFactory(scenario()));
+  });
+
+  test('farmer scenario', () {
+    final a = farmerBoxBalance('A', scenario());
+    expect(a.taken, 50);
+    expect(a.returnedFull, 25);
+    expect(a.returnedEmpty, 3);
+    expect(a.lost, 2);
+    expect(a.stillHeld, 20);
+  });
+
+  test('cancelled movements change nothing', () {
+    final ms = [
+      ...scenario(),
+      mv(MovementKind.delivery, 5, farmer: 'A', buyer: 'F', status: 'cancelled'),
+    ];
+    expectScenario(boxBalancesByFactory(ms));
+    expect(farmerBoxBalance('A', ms).stillHeld, 20);
+  });
+
+  test('person sale with boxCount 0 creates no entry', () {
+    final ms = [
+      ...scenario(),
+      mv(MovementKind.shipment, 0, buyer: 'P'),
+    ];
+    final r = boxBalancesByFactory(ms);
+    expectScenario(r);
+    expect(r.containsKey('P'), isFalse);
+  });
+
+  test('farmer balance ignores other farmers', () {
+    final ms = [
+      ...scenario(),
+      mv(MovementKind.farmerBoxesOut, 30, farmer: 'B', buyer: 'F'),
+    ];
+    expect(farmerBoxBalance('A', ms).stillHeld, 20);
+    expect(farmerBoxBalance('B', ms).stillHeld, 30);
+  });
+}
