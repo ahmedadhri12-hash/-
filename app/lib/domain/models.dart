@@ -591,3 +591,46 @@ class AppUser {
   @override
   int get hashCode => Object.hash(uid, username, displayName, role, active);
 }
+
+/// App-wide settings stored in `settings/app`.
+class AppSettings {
+  final String ownerUid;
+  final List<String> varieties;
+  final List<String> expenseCategories;
+  final int overdueDays;
+  final String activeSeasonId;
+  const AppSettings({
+    this.ownerUid = '',
+    this.varieties = defaultVarieties,
+    this.expenseCategories = defaultExpenseCategories,
+    this.overdueDays = 10,
+    this.activeSeasonId = '',
+  });
+
+  static const defaultVarieties = ['دقلة نور', 'علّيق', 'كنتيشي', 'أخرى'];
+  static const defaultExpenseCategories = [
+    'يد عاملة تعبية',
+    'يد عاملة أخرى',
+    'كراء',
+    'ضوء وماء',
+    'أخرى',
+  ];
+
+  factory AppSettings.fromMap(Map<String, dynamic> m) => AppSettings(
+    ownerUid: (m['ownerUid'] as String?) ?? '',
+    varieties: (m['varieties'] as List?)?.cast<String>() ?? defaultVarieties,
+    expenseCategories:
+        (m['expenseCategories'] as List?)?.cast<String>() ??
+        defaultExpenseCategories,
+    overdueDays: (m['overdueDays'] as int?) ?? 10,
+    activeSeasonId: (m['activeSeasonId'] as String?) ?? '',
+  );
+
+  Map<String, dynamic> toMap() => {
+    'ownerUid': ownerUid,
+    'varieties': varieties,
+    'expenseCategories': expenseCategories,
+    'overdueDays': overdueDays,
+    'activeSeasonId': activeSeasonId,
+  };
+}

@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart' hide Settings;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -237,7 +237,7 @@ void main() {
     await repo.addVariety('جديدة');
     await pumpEventQueue();
     await repo.setOverdueDays(14);
-    final s = Settings.fromMap((await doc('settings/app'))!);
+    final s = AppSettings.fromMap((await doc('settings/app'))!);
     expect(s.varieties.last, 'جديدة');
     expect(s.varieties, ['أ', 'جديدة']);
     expect(s.overdueDays, 14);

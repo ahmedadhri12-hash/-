@@ -16,49 +16,6 @@ class DuplicateFarmerNumber implements Exception {
   String toString() => 'DuplicateFarmerNumber($number)';
 }
 
-/// App-wide settings stored in `settings/app`.
-class Settings {
-  final String ownerUid;
-  final List<String> varieties;
-  final List<String> expenseCategories;
-  final int overdueDays;
-  final String activeSeasonId;
-  const Settings({
-    this.ownerUid = '',
-    this.varieties = defaultVarieties,
-    this.expenseCategories = defaultExpenseCategories,
-    this.overdueDays = 10,
-    this.activeSeasonId = '',
-  });
-
-  static const defaultVarieties = ['دقلة نور', 'علّيق', 'كنتيشي', 'أخرى'];
-  static const defaultExpenseCategories = [
-    'يد عاملة تعبية',
-    'يد عاملة أخرى',
-    'كراء',
-    'ضوء وماء',
-    'أخرى',
-  ];
-
-  factory Settings.fromMap(Map<String, dynamic> m) => Settings(
-    ownerUid: (m['ownerUid'] as String?) ?? '',
-    varieties: (m['varieties'] as List?)?.cast<String>() ?? defaultVarieties,
-    expenseCategories:
-        (m['expenseCategories'] as List?)?.cast<String>() ??
-        defaultExpenseCategories,
-    overdueDays: (m['overdueDays'] as int?) ?? 10,
-    activeSeasonId: (m['activeSeasonId'] as String?) ?? '',
-  );
-
-  Map<String, dynamic> toMap() => {
-    'ownerUid': ownerUid,
-    'varieties': varieties,
-    'expenseCategories': expenseCategories,
-    'overdueDays': overdueDays,
-    'activeSeasonId': activeSeasonId,
-  };
-}
-
 typedef _Json = Map<String, dynamic>;
 
 /// Collections whose docs carry version/status and may be cancelled.
@@ -210,13 +167,13 @@ class AgencyRepository {
     },
   );
 
-  Stream<Settings> settings() => _col(Paths.settings)
+  Stream<AppSettings> settings() => _col(Paths.settings)
       .doc(Paths.settingsDocId)
       .snapshots()
       .map(
         (d) => d.exists
-            ? Settings.fromMap(_read(d.id, d.data()!))
-            : const Settings(),
+            ? AppSettings.fromMap(_read(d.id, d.data()!))
+            : const AppSettings(),
       );
 
   // ---------------------------------------------------------------- helpers
@@ -489,12 +446,14 @@ class AgencyRepository {
   // -------------------------------------------------------------- settings
 
   /// settings/app is created by owner setup, never here.
-  Future<void> _amendSettings(_Json Function(Settings current) change) async {
+  Future<void> _amendSettings(
+    _Json Function(AppSettings current) change,
+  ) async {
     final cur = await _current(Paths.settings, Paths.settingsDocId);
     await _amend(
       Paths.settings,
       Paths.settingsDocId,
-      change(Settings.fromMap(_read(Paths.settingsDocId, cur))),
+      change(AppSettings.fromMap(_read(Paths.settingsDocId, cur))),
     );
   }
 
