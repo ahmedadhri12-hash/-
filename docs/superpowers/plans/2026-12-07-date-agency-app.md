@@ -166,7 +166,7 @@ Formulas (cancelled movements ignored), per factory F:
 - fullInAgency = Σ delivery.boxCount − Σ shipment.boxCount.
 - lost = Σ boxesLost.
 
-- [ ] **Step 1: Write failing tests** with a scenario: factory F sends 100; farmer A takes 50; A delivers 10, 5, 10; A returns 3 empty; A loses 2; truck of F takes 20; agency returns 10 empty to F. Expect F: owedToFactory 70, emptyInAgency 63, withFarmers 20, fullInAgency 5, lost 2; A: stillHeld 20. Plus: a cancelled delivery of 5 changes nothing; a person sale (`shipment` to a `person` buyer with boxCount 0) changes nothing.
+- [ ] **Step 1: Write failing tests** with a scenario: factory F sends 100; farmer A takes 50; A delivers 10, 5, 10; A returns 3 empty; A loses 2; truck of F takes 20; agency returns 10 empty to F. Expect F: owedToFactory 70, emptyInAgency 43, withFarmers 20, fullInAgency 5, lost 2; A: stillHeld 20. Plus: a cancelled delivery of 5 changes nothing; a person sale (`shipment` to a `person` buyer with boxCount 0) changes nothing.
 - [ ] **Step 2:** `cd app && flutter test test/domain/box_balances_test.dart` → FAIL. **Step 3:** Implement. **Step 4:** Same → PASS.
 - [ ] **Step 5:** Commit `feat: box balance computations`.
 
