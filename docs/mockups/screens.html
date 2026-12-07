@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نماذج شاشات تطبيق وكالة التمور</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6efe4; --card:#fffaf2; --ink:#3b2a1d; --muted:#8a7461;
+    --primary:#6b3f22; --primary-ink:#fff; --accent:#c9962b; --green:#4f7a3a; --red:#a8432f; --line:#eadcc6;
+  }
+  body.t2{ --bg:#eef3ec; --card:#ffffff; --ink:#1f2d22; --muted:#6c7c6e;
+    --primary:#2f5d3a; --primary-ink:#fff; --accent:#c9962b; --green:#2f7d45; --red:#b5452f; --line:#d9e4d6;}
+  body.t3{ --bg:#1d1611; --card:#2a2018; --ink:#f3e6d3; --muted:#b39a80;
+    --primary:#d4a53c; --primary-ink:#1d1611; --accent:#d4a53c; --green:#8cc06a; --red:#e07a5f; --line:#3d2f23;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Cairo',Tahoma,sans-serif;background:#ddd5ca;color:var(--ink);transition:.2s}
+  header{padding:16px;text-align:center}
+  header h1{margin:0 0 6px;font-size:22px}
+  .themes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .themes button{font-family:inherit;font-size:15px;border:2px solid #0002;border-radius:999px;padding:6px 14px;cursor:pointer;background:#fff}
+  .themes button.on{border-color:#000}
+  .phones{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:16px 8px 40px}
+  .phone{width:340px;background:var(--bg);border-radius:28px;border:8px solid #222;overflow:hidden;box-shadow:0 10px 30px #0003}
+  .cap{text-align:center;font-weight:700;margin-bottom:8px}
+  .top{background:var(--primary);color:var(--primary-ink);padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+  .top b{font-size:18px} .top small{opacity:.8}
+  .pad{padding:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+  .card h3{margin:0 0 8px;font-size:15px;color:var(--muted);font-weight:700}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:var(--bg);border-radius:12px;padding:8px}
+  .stat .n{font-size:22px;font-weight:800}
+  .stat .l{font-size:12px;color:var(--muted)}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .btn{background:var(--primary);color:var(--primary-ink);border-radius:14px;padding:14px 8px;text-align:center;font-weight:700;font-size:16px}
+  .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .row:last-child{border:0}
+  .pill{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px}
+  .call{background:var(--green);color:#fff;border-radius:999px;padding:4px 12px;font-size:13px}
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  .input{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:20px;font-weight:700}
+  .result{background:var(--accent);color:#fff;border-radius:14px;padding:12px;text-align:center}
+  .result .n{font-size:30px;font-weight:800}
+  .nav{display:flex;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:10px 0;font-size:12px;color:var(--muted)}
+  .nav .on{color:var(--primary);font-weight:800}
+  .lock{font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌴 نماذج شاشات تطبيق الوكالة</h1>
+  <div>اختار الألوان اللي تعجبك:</div>
+  <div class="themes" style="margin-top:8px">
+    <button class="on" onclick="setT('',this)">1. بني التمر</button>
+    <button onclick="setT('t2',this)">2. أخضر النخلة</button>
+    <button onclick="setT('t3',this)">3. ليلي (داكن)</button>
+  </div>
+</header>
+
+<div class="phones">
+
+  <!-- Screen 1: home -->
+  <div>
+    <div class="cap">1. الشاشة الرئيسية (المالك)</div>
+    <div class="phone">
+      <div class="top"><b>🌴 وكالة التمور</b><small>موسم 2026</small></div>
+      <div class="pad">
+        <div class="card">
+          <h3>📦 الصناديق</h3>
+          <div class="grid">
+            <div class="stat"><div class="n">320</div><div class="l">فارغين في الوكالة</div></div>
+            <div class="stat"><div class="n">480</div><div class="l">عند الفلاحة</div></div>
+            <div class="stat"><div class="n neg">800</div><div class="l">دين عليّ للمعامل</div></div>
+            <div class="stat"><div class="n">95</div><div class="l">معبيين في الوكالة</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>💰 الفلوس</h3>
+          <div class="row"><span>المعامل يتسالوني</span><b class="pos">45.000 د</b></div>
+          <div class="row"><span>عليّ للفلاحة</span><b class="neg">28.500 د</b></div>
+          <div class="row"><span>المصاريف</span><b>4.200 د</b></div>
+          <div class="row"><span>الربح التقريبي</span><b class="pos">+12.300 د</b></div>
+        </div>
+        <div class="card"><span class="pill">⚠️ تنبيه</span> 3 فلاحة عندهم صناديق من أكثر من 10 أيام · 2 كاميونات تستنّى وزن المعمل</div>
+        <div class="btns">
+          <div class="btn">+ مخطر جديد</div>
+          <div class="btn">+ كاميون</div>
+          <div class="btn alt">+ مصروف</div>
+          <div class="btn alt">+ خلاص</div>
+        </div>
+      </div>
+      <div class="nav"><span class="on">🏠 الرئيسية</span><span>👨‍🌾 الفلاحة</span><span>🏭 المشترين</span><span>📦 الصناديق</span></div>
+    </div>
+  </div>
+
+  <!-- Screen 2: new delivery -->
+  <div>
+    <div class="cap">2. تسجيل مخطر جديد</div>
+    <div class="phone">
+      <div class="top"><b>مخطر جديد</b><small>07/12/2026</small></div>
+      <div class="pad">
+        <div class="field"><label>الفلاح</label><div class="input">محمد بن علي ▾</div></div>
+        <div class="grid">
+          <div class="field"><label>عدد الصناديق</label><div class="input">10</div></div>
+          <div class="field"><label>وزن الصندوق (كغ)</label><div class="input">2</div></div>
+        </div>
+        <div class="field"><label>القائم (كغ)</label><div class="input">520</div></div>
+        <div class="field"><label>نوع التمر</label><div class="input">دقلة نور ▾</div></div>
+        <div class="result"><div>الصافي</div><div class="n">500 كغ</div><small>520 − (10 × 2)</small></div>
+        <div class="field" style="margin-top:10px"><label>السوم اللي قبلت بيه (للكيلو) <span class="lock">🔒 المالك برك</span></label><div class="input">2.500 د</div></div>
+        <div class="btn">✔ سجّل المخطر</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 3: farmer file -->
+  <div>
+    <div class="cap">3. فيشة الفلاح</div>
+    <div class="phone">
+      <div class="top"><b>محمد بن علي</b><span class="call">📞 اتصل</span></div>
+      <div class="pad">
+        <div class="card">
+          <h3>📦 الصناديق</h3>
+          <div class="grid">
+            <div class="stat"><div class="n">50</div><div class="l">هزّ</div></div>
+            <div class="stat"><div class="n neg">25</div><div class="l">باقي عندو</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>🌴 المخاطر</h3>
+          <div class="row"><span><b>المخطر 1</b> · 05/12 · 10 ص</span><span>صافي 500 كغ</span></div>
+          <div class="row"><span>السوم 2.500 د</span><b>1.250 د</b></div>
+          <div class="row"><span><b>المخطر 2</b> · 06/12 · 5 ص</span><span>صافي 255 كغ</span></div>
+          <div class="row"><span>السوم 2.400 د</span><b>612 د</b></div>
+        </div>
+        <div class="card">
+          <h3>💰 الحساب</h3>
+          <div class="row"><span>الجملة</span><b>1.862 د</b></div>
+          <div class="row"><span>خلّصتو</span><b class="pos">1.000 د</b></div>
+          <div class="row"><span>باقي عليّ</span><b class="neg">862 د</b></div>
+        </div>
+        <div class="btns"><div class="btn">📄 وصل واتساب</div><div class="btn alt">+ خلاص</div></div>
+      </div>
+      <div class="nav"><span>🏠 الرئيسية</span><span class="on">👨‍🌾 الفلاحة</span><span>🏭 المشترين</span><span>📦 الصناديق</span></div>
+    </div>
+  </div>
+
+</div>
+<script>
+function setT(c,b){document.body.className=c;document.querySelectorAll('.themes button').forEach(x=>x.classList.remove('on'));b.classList.add('on')}
+</script>
+</body>
+</html>
