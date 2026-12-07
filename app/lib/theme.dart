@@ -40,11 +40,18 @@ ThemeData buildTheme() {
   final radius = BorderRadius.circular(16);
 
   return base.copyWith(
-    textTheme: base.textTheme.apply(
-      fontFamily: appFontFamily,
-      bodyColor: AppColors.ink,
-      displayColor: AppColors.ink,
-    ),
+    textTheme: base.textTheme
+        .apply(
+          fontFamily: appFontFamily,
+          bodyColor: AppColors.ink,
+          displayColor: AppColors.ink,
+        )
+        .copyWith(
+          // TextField/TextFormField input text reads bodyLarge (M3) or
+          // titleMedium (older); both are 20sp bold.
+          bodyLarge: inputTextStyle,
+          titleMedium: inputTextStyle,
+        ),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.primary,
       foregroundColor: Colors.white,
@@ -81,7 +88,6 @@ ThemeData buildTheme() {
         borderSide: const BorderSide(color: AppColors.primary, width: 2),
       ),
     ),
-    // Large, bold input text (20sp) for easy reading.
     textSelectionTheme: const TextSelectionThemeData(
       cursorColor: AppColors.primary,
     ),
@@ -105,7 +111,8 @@ ThemeData buildTheme() {
   );
 }
 
-/// Style for text typed into fields: 20sp bold.
+/// Style for text typed into fields: 20sp bold. Wired into the theme via
+/// textTheme.bodyLarge/titleMedium in [buildTheme].
 const TextStyle inputTextStyle = TextStyle(
   fontFamily: appFontFamily,
   fontSize: 20,

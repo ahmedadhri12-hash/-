@@ -8,7 +8,9 @@ void main() {
   testWidgets('app shell is RTL Arabic with palm-green theme', (tester) async {
     final router = GoRouter(
       routes: [
-        GoRoute(path: '/', builder: (_, _) => Scaffold(body: Text(S.appTitle))),
+        GoRoute(path: '/', builder: (_, _) => Scaffold(
+            body: Column(children: [Text(S.appTitle), const TextField()]),
+          )),
       ],
     );
     await tester.pumpWidget(DateAgencyApp(router: router));
@@ -18,5 +20,11 @@ void main() {
     expect(Directionality.of(ctx), TextDirection.rtl);
     expect(Theme.of(ctx).colorScheme.primary, const Color(0xFF2F5D3A));
     expect(find.text('وكالة التمور'), findsOneWidget);
+    expect(Theme.of(ctx).textTheme.bodyMedium!.fontFamily, 'Cairo');
+
+    final style = tester.widget<EditableText>(find.byType(EditableText)).style;
+    expect(style.fontSize, 20);
+    expect(style.fontWeight, FontWeight.w700);
+    expect(style.fontFamily, 'Cairo');
   });
 }
