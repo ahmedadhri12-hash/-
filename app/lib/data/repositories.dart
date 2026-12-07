@@ -216,10 +216,10 @@ class AgencyRepository {
     } on FirebaseException catch (_) {}
   }
 
-  Map<String, dynamic> _meta() => {
+  Map<String, dynamic> _meta({String? seasonIdOverride}) => {
     'createdBy': uid,
     'createdAt': FieldValue.serverTimestamp(),
-    'seasonId': seasonId,
+    'seasonId': seasonIdOverride ?? seasonId,
     'status': 'active',
   };
 
@@ -241,8 +241,18 @@ class AgencyRepository {
   }
 
   /// Creates a new doc at version 1 plus its history doc.
-  void _create(WriteBatch b, String collection, String id, _Json fields) {
-    final data = {...fields, ..._meta(), 'version': 1};
+  void _create(
+    WriteBatch b,
+    String collection,
+    String id,
+    _Json fields, {
+    String? seasonIdOverride,
+  }) {
+    final data = {
+      ...fields,
+      ..._meta(seasonIdOverride: seasonIdOverride),
+      'version': 1,
+    };
     b.set(_col(collection).doc(id), data);
     _history(b, collection, id, 1, data);
   }
@@ -482,4 +492,52 @@ class AgencyRepository {
 
   Future<void> setOverdueDays(int days) =>
       _amendSettings((_) => {'overdueDays': days});
+
+  /// Opens ([pending] true) or closes (false) the self-signup window of a
+  /// worker username: a versioned edit of settings/app. Unlike the other
+  /// writes this one WAITS for the server: the worker's signup is checked by
+  /// the rules against the committed flag, so it needs a connection.
+  Future<void> setWorkerPending(String username, bool pending) async {
+    final b = db.batch();
+    final cur = await _current(Paths.settings, Paths.settingsDocId);
+    final map = {
+      for (final e in ((cur['pendingWorkers'] as Map?) ?? const {}).entries)
+        e.key as String: e.value,
+    };
+    if (pending) {
+      map[username] = true;
+    } else {
+      map.remove(username);
+    }
+    await _amend(Paths.settings, Paths.settingsDocId, {
+      'pendingWorkers': map,
+    }, into: b);
+    if (!pending) {
+      // The versioned edit above already replaced the map; this field-level
+      // delete states the intent explicitly (and keeps an emulator that
+      // merges nested maps on update honest).
+      b.update(_col(Paths.settings).doc(Paths.settingsDocId), {
+        FieldPath(['pendingWorkers', username]): FieldValue.delete(),
+      });
+    }
+    await b.commit();
+  }
+
+  // ---------------------------------------------------------------- seasons
+
+  /// Creates season [id] (version 1 + history). Its own seasonId is [id].
+  /// Used by owner setup, which is online-only, so this waits for the server
+  /// and throws on rejection (unlike the offline-first writes above).
+  Future<void> createSeason({
+    required String id,
+    required String name,
+    required DateTime startDate,
+  }) {
+    final b = db.batch();
+    _create(b, Paths.seasons, id, {
+      'name': name,
+      'startDate': Timestamp.fromDate(startDate),
+    }, seasonIdOverride: id);
+    return b.commit();
+  }
 }

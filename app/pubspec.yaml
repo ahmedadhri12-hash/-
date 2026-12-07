@@ -63,6 +63,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   fake_cloud_firestore: ^4.5.0
   firebase_auth_mocks: ^0.16.0
+  mock_exceptions: ^0.8.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -86,6 +87,9 @@ flutter:
           weight: 700
         - asset: assets/fonts/Cairo-ExtraBold.ttf
           weight: 800
+
+  assets:
+    - assets/images/founder.jpg
 
   # To add assets to your application, add an assets section, like this:
   # assets:

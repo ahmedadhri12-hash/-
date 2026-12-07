@@ -599,12 +599,18 @@ class AppSettings {
   final List<String> expenseCategories;
   final int overdueDays;
   final String activeSeasonId;
+
+  /// Usernames the owner has opened for self-signup (worker creation window);
+  /// the rules let a new account create its users doc only while its username
+  /// is listed here.
+  final Map<String, bool> pendingWorkers;
   const AppSettings({
     this.ownerUid = '',
     this.varieties = defaultVarieties,
     this.expenseCategories = defaultExpenseCategories,
     this.overdueDays = 10,
     this.activeSeasonId = '',
+    this.pendingWorkers = const {},
   });
 
   static const defaultVarieties = ['دقلة نور', 'علّيق', 'كنتيشي', 'أخرى'];
@@ -624,6 +630,10 @@ class AppSettings {
         defaultExpenseCategories,
     overdueDays: (m['overdueDays'] as int?) ?? 10,
     activeSeasonId: (m['activeSeasonId'] as String?) ?? '',
+    pendingWorkers: {
+      for (final e in ((m['pendingWorkers'] as Map?) ?? const {}).entries)
+        e.key as String: e.value == true,
+    },
   );
 
   Map<String, dynamic> toMap() => {
@@ -632,5 +642,6 @@ class AppSettings {
     'expenseCategories': expenseCategories,
     'overdueDays': overdueDays,
     'activeSeasonId': activeSeasonId,
+    'pendingWorkers': pendingWorkers,
   };
 }

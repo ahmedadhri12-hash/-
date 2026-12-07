@@ -1,14 +1,29 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/providers.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'ui/auth/login_screen.dart';
+import 'ui/auth/owner_setup_screen.dart';
+import 'ui/placeholders.dart';
+import 'ui/settings/settings_screen.dart';
 
 /// Root widget. Takes a [GoRouter] so it is testable without Firebase.
 class DateAgencyApp extends StatelessWidget {
-  const DateAgencyApp({super.key, required this.router});
+  const DateAgencyApp({
+    super.key,
+    required this.router,
+    this.shell,
+    this.scaffoldMessengerKey,
+  });
 
   final GoRouter router;
+
+  /// Wraps the routed content (app-level listeners live here).
+  final Widget Function(Widget child)? shell;
+  final GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey;
 
   @override
   Widget build(BuildContext context) {
@@ -19,11 +34,100 @@ class DateAgencyApp extends StatelessWidget {
       locale: const Locale('ar', 'TN'),
       supportedLocales: const [Locale('ar', 'TN'), Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      scaffoldMessengerKey: scaffoldMessengerKey,
       routerConfig: router,
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) {
+        final content = Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
+        );
+        return shell == null ? content : shell!(content);
+      },
     );
   }
 }
+
+/// The real app: router driven by the auth session.
+class AgencyApp extends ConsumerWidget {
+  const AgencyApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return DateAgencyApp(
+      router: ref.watch(routerProvider),
+      scaffoldMessengerKey: ref.watch(scaffoldMessengerKeyProvider),
+      shell: (child) => AppListeners(child: child),
+    );
+  }
+}
+
+/// App-level reactions: write failures become a SnackBar; a worker who got
+/// deactivated is signed out.
+class AppListeners extends ConsumerWidget {
+  const AppListeners({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(writeErrorsProvider, (_, next) {
+      next.whenData((e) {
+        ref
+            .read(scaffoldMessengerKeyProvider)
+            .currentState
+            ?.showSnackBar(
+              SnackBar(content: Text(S.writeFailed(describeWriteError(e)))),
+            );
+      });
+    });
+    ref.listen(currentUserProvider, (_, next) {
+      final u = next.value;
+      if (u != null && !u.active) ref.read(authServiceProvider).signOut();
+    });
+    return child;
+  }
+}
+
+/// Where the session says the user must be, or null to stay. Pure so the
+/// role rules are testable.
+String? redirectFor(Session session, String location) {
+  bool isAuthPage(String l) => l == '/login' || l == '/setup';
+  switch (session.status) {
+    case SessionStatus.loading:
+      // Keep the login/setup form (and its in-flight call) on screen.
+      return isAuthPage(location) || location == '/splash' ? null : '/splash';
+    case SessionStatus.signedOut:
+      return isAuthPage(location) ? null : '/login';
+    case SessionStatus.needsSetup:
+      return location == '/setup' ? null : '/setup';
+    case SessionStatus.ready:
+      if (isAuthPage(location) || location == '/splash') return '/';
+      // Workers have no money screens.
+      final money = location == '/money' || location.startsWith('/money/');
+      return money && !session.isOwner ? '/' : null;
+  }
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(sessionProvider, (_, _) => refresh.value++);
+  ref.onDispose(refresh.dispose);
+  final router = GoRouter(
+    refreshListenable: refresh,
+    redirect: (_, state) =>
+        redirectFor(ref.read(sessionProvider), state.uri.path),
+    routes: [
+      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/setup', builder: (_, _) => const OwnerSetupScreen()),
+      GoRoute(path: '/', builder: (_, _) => const HomePlaceholder()),
+      GoRoute(
+        path: '/money/payments',
+        builder: (_, _) => const PaymentsPlaceholder(),
+      ),
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
