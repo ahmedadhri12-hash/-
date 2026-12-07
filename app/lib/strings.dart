@@ -11,6 +11,8 @@ class S {
   static const signOut = 'خروج';
   static const wrongCredentials = 'اسم المستعمل أو كلمة السر غالطين';
   static const accountDisabled = 'هذا الحساب موقوف';
+  static const queuedUntilOnline =
+      'ما فماش أنترنات، التغيير باش يتطبّق كي يرجع';
   static const needInternet = 'يلزم الأنترنات باش تكمّل';
   static const needInternetFirstTime =
       'أول مرة يلزم الأنترنات باش تتفعّل الخدمة';

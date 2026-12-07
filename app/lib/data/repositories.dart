@@ -513,9 +513,9 @@ class AgencyRepository {
       'pendingWorkers': map,
     }, into: b);
     if (!pending) {
-      // The versioned edit above already replaced the map; this field-level
-      // delete states the intent explicitly (and keeps an emulator that
-      // merges nested maps on update honest).
+      // Workaround for fake_cloud_firestore only: it merges nested maps on
+      // update, so the whole-map replacement above would not drop the key.
+      // Redundant on real Firestore (the map was already replaced).
       b.update(_col(Paths.settings).doc(Paths.settingsDocId), {
         FieldPath(['pendingWorkers', username]): FieldValue.delete(),
       });

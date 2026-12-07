@@ -88,6 +88,9 @@ class AuthService {
   final FirebaseFirestore _db;
   final WorkerAccountCreator _workerCreator;
 
+  /// Offline writes stay queued; after this the UI is told so.
+  static const _queueTimeout = Duration(seconds: 15);
+
   static final _usernamePattern = RegExp(r'^[a-z0-9._]+$');
 
   String _checkedUsername(String raw) {
@@ -104,6 +107,7 @@ class AuthService {
 
   AuthFailure _failure(Object e) {
     if (e is AuthFailure) return e;
+    if (e is TimeoutException) return const AuthFailure(S.queuedUntilOnline);
     if (e is FirebaseAuthException) {
       switch (e.code) {
         case 'wrong-password':
@@ -162,38 +166,57 @@ class AuthService {
     if (display.isEmpty) throw const AuthFailure(S.fieldRequired);
     try {
       final uid = await _ownerAccountUid(name, password);
-      final seasonId = _db.collection(Paths.seasons).doc().id;
 
-      final b = _db.batch();
-      b.set(_db.doc('${Paths.settings}/${Paths.settingsDocId}'), {
-        'ownerUid': uid,
-        'varieties': AppSettings.defaultVarieties,
-        'expenseCategories': AppSettings.defaultExpenseCategories,
-        'overdueDays': 10,
-        'activeSeasonId': seasonId,
-        'pendingWorkers': <String, bool>{},
-      });
-      b.set(_db.doc('${Paths.users}/$uid'), {
-        'role': Role.owner.name,
-        'username': name,
-        'displayName': display,
-        'active': true,
-      });
-      await b.commit();
-
-      final repo = AgencyRepository(_db, uid, seasonId: seasonId);
-      try {
-        final now = DateTime.now();
-        await repo.createSeason(
-          id: seasonId,
-          name: S.seasonName(now.year),
-          startDate: now,
-        );
-      } finally {
-        repo.dispose();
+      // Idempotent: an interrupted earlier setup may already have committed
+      // batch 1 (settings + owner profile); never repeat it (it would be an
+      // update the rules reject), just resume with its season.
+      final existing = await _db
+          .doc('${Paths.settings}/${Paths.settingsDocId}')
+          .get();
+      final String seasonId;
+      if (existing.exists && existing.data()?['ownerUid'] == uid) {
+        seasonId = (existing.data()!['activeSeasonId'] as String?) ?? '';
+        if (seasonId.isEmpty) throw const AuthFailure(S.genericAuthError);
+      } else {
+        seasonId = _db.collection(Paths.seasons).doc().id;
+        final b = _db.batch();
+        b.set(_db.doc('${Paths.settings}/${Paths.settingsDocId}'), {
+          'ownerUid': uid,
+          'varieties': AppSettings.defaultVarieties,
+          'expenseCategories': AppSettings.defaultExpenseCategories,
+          'overdueDays': 10,
+          'activeSeasonId': seasonId,
+          'pendingWorkers': <String, bool>{},
+        });
+        b.set(_db.doc('${Paths.users}/$uid'), {
+          'role': Role.owner.name,
+          'username': name,
+          'displayName': display,
+          'active': true,
+        });
+        await b.commit();
       }
+      await ensureSeasonExists(uid, seasonId);
     } catch (e) {
       throw _failure(e);
+    }
+  }
+
+  /// Creates season [seasonId] (named after the current year) when its doc is
+  /// missing, e.g. after an interrupted owner setup. Owner only; no-op when
+  /// the season exists.
+  Future<void> ensureSeasonExists(String uid, String seasonId) async {
+    if ((await _db.doc('${Paths.seasons}/$seasonId').get()).exists) return;
+    final repo = AgencyRepository(_db, uid, seasonId: seasonId);
+    try {
+      final now = DateTime.now();
+      await repo.createSeason(
+        id: seasonId,
+        name: S.seasonName(now.year),
+        startDate: now,
+      );
+    } finally {
+      repo.dispose();
     }
   }
 
@@ -235,7 +258,7 @@ class AuthService {
     final repo = AgencyRepository(_db, owner.uid, seasonId: '');
     Object? failure;
     try {
-      await repo.setWorkerPending(name, true);
+      await repo.setWorkerPending(name, true).timeout(_queueTimeout);
       try {
         await _workerCreator.create(
           username: name,
@@ -246,7 +269,7 @@ class AuthService {
         failure = e;
       }
       try {
-        await repo.setWorkerPending(name, false);
+        await repo.setWorkerPending(name, false).timeout(_queueTimeout);
       } catch (e) {
         failure ??= e;
       }
@@ -265,9 +288,9 @@ class AuthService {
       await _db
           .doc('${Paths.users}/$uid')
           .update({'active': false})
-          .timeout(const Duration(seconds: 15));
+          .timeout(_queueTimeout);
     } catch (e) {
-      throw _failure(e is TimeoutException ? const AuthFailure(S.needInternet) : e);
+      throw _failure(e);
     }
   }
 }

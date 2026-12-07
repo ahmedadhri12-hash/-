@@ -70,6 +70,7 @@ class AppListeners extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(seasonGuardProvider);
     ref.listen(writeErrorsProvider, (_, next) {
       next.whenData((e) {
         ref

@@ -103,6 +103,57 @@ void main() {
     });
   });
 
+  group('interrupted setup resumes', () {
+    Future<void> seedBatch1() async {
+      await db.doc('settings/app').set({
+        'ownerUid': 'o1',
+        'varieties': AppSettings.defaultVarieties,
+        'expenseCategories': AppSettings.defaultExpenseCategories,
+        'overdueDays': 10,
+        'activeSeasonId': 'sX',
+        'pendingWorkers': <String, bool>{},
+      });
+      await db.doc('users/o1').set({
+        'role': 'owner',
+        'username': 'boss',
+        'displayName': 'الباهي',
+        'active': true,
+      });
+    }
+
+    test('setupOwner after batch 1: keeps settings, creates the season sX',
+        () async {
+      await seedBatch1();
+      auth = MockFirebaseAuth(
+        mockUser: MockUser(uid: 'o1', email: 'boss@agency.local'),
+      );
+      whenCalling(Invocation.method(#createUserWithEmailAndPassword, null))
+          .on(auth)
+          .thenThrow(FirebaseAuthException(code: 'email-already-in-use'));
+      service = AuthService(auth, db, creator);
+
+      await service.setupOwner('boss', 'secret1', 'الباهي');
+
+      final settings = await doc('settings/app');
+      expect(settings!['activeSeasonId'], 'sX');
+      expect(settings['version'], isNull);
+      final season = await doc('seasons/sX');
+      expect(season!['version'], 1);
+      expect(season['seasonId'], 'sX');
+      expect(await doc('history/seasons_sX_1'), isNotNull);
+    });
+
+    test('ensureSeasonExists creates a missing season, leaves an existing one',
+        () async {
+      await seedBatch1();
+      await service.ensureSeasonExists('o1', 'sX');
+      expect((await doc('seasons/sX'))!['name'], 'موسم ${DateTime.now().year}');
+      await db.doc('seasons/sX').update({'name': 'x'});
+      await service.ensureSeasonExists('o1', 'sX');
+      expect((await doc('seasons/sX'))!['name'], 'x');
+    });
+  });
+
   group('createWorker', () {
     Future<void> setUpOwner() async {
       await service.setupOwner('boss', 'secret1', 'الباهي');

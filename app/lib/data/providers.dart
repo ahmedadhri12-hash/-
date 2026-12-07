@@ -132,6 +132,23 @@ final repoProvider = Provider<AgencyRepository?>((ref) {
   return repo;
 });
 
+/// Owner only: recreates the active season doc when it is missing (a setup
+/// that was interrupted between its two batches). Offline or rejected: ignored,
+/// retried on the next app start.
+final seasonGuardProvider = FutureProvider<void>((ref) async {
+  final key = ref.watch(
+    sessionProvider.select(
+      (s) => s.isOwner && s.settings!.activeSeasonId.isNotEmpty
+          ? (s.user!.uid, s.settings!.activeSeasonId)
+          : null,
+    ),
+  );
+  if (key == null) return;
+  try {
+    await ref.read(authServiceProvider).ensureSeasonExists(key.$1, key.$2);
+  } catch (_) {}
+});
+
 /// Failures of write batches, for the app-level SnackBar.
 final writeErrorsProvider = StreamProvider<Object>(
   (ref) => ref.watch(repoProvider)?.writeErrors ?? const Stream.empty(),

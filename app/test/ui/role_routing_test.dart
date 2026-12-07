@@ -190,6 +190,17 @@ void main() {
     expect(_location(c), '/money/payments');
   });
 
+  testWidgets('ready owner with a missing active season gets it created',
+      (tester) async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db, uid: 'owner1', role: 'owner');
+    expect((await db.doc('seasons/s1').get()).exists, isFalse);
+    await _pumpApp(tester, db, _signedInAs('owner1'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect((await db.doc('seasons/s1').get()).exists, isTrue);
+  });
+
   testWidgets('signed out deep link lands on login', (tester) async {
     final db = FakeFirebaseFirestore();
     final c = await _pumpApp(tester, db, MockFirebaseAuth());
