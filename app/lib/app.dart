@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/firestore_paths.dart';
 import 'data/providers.dart';
 import 'domain/models.dart';
 import 'strings.dart';
@@ -14,6 +15,10 @@ import 'ui/buyers/buyers_list_screen.dart';
 import 'ui/farmers/farmer_file_screen.dart';
 import 'ui/farmers/farmer_form_screen.dart';
 import 'ui/farmers/farmers_list_screen.dart';
+import 'ui/money/expense_form_screen.dart';
+import 'ui/money/expenses_screen.dart';
+import 'ui/money/money_history_screen.dart';
+import 'ui/money/payment_form_screen.dart';
 import 'ui/movements/box_movement_form_screen.dart';
 import 'ui/movements/delivery_form_screen.dart';
 import 'ui/movements/movement_history_screen.dart';
@@ -147,8 +152,31 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/setup', builder: (_, _) => const OwnerSetupScreen()),
       GoRoute(path: '/', builder: (_, _) => const HomePlaceholder()),
       GoRoute(
-        path: '/money/payments',
-        builder: (_, _) => const PaymentsPlaceholder(),
+        path: '/money/payments/new',
+        builder: (_, st) => PaymentFormScreen(
+          partyId: st.uri.queryParameters['party'],
+          editId: st.uri.queryParameters['edit'],
+        ),
+      ),
+      GoRoute(
+        path: '/money/payments/:id/history',
+        builder: (_, st) => MoneyHistoryScreen(
+          collection: Paths.payments,
+          docId: st.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(path: '/money/expenses', builder: (_, _) => const ExpensesScreen()),
+      GoRoute(
+        path: '/money/expenses/new',
+        builder: (_, st) =>
+            ExpenseFormScreen(editId: st.uri.queryParameters['edit']),
+      ),
+      GoRoute(
+        path: '/money/expenses/:id/history',
+        builder: (_, st) => MoneyHistoryScreen(
+          collection: Paths.expenses,
+          docId: st.pathParameters['id']!,
+        ),
       ),
       GoRoute(path: '/farmers', builder: (_, _) => const FarmersListScreen()),
       GoRoute(

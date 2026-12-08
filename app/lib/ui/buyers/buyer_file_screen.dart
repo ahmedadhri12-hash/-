@@ -9,6 +9,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
+import '../money/money_actions.dart';
 import '../movements/movement_actions.dart';
 import '../widgets/call_button.dart';
 import '../widgets/stat_card.dart';
@@ -62,6 +63,9 @@ class BuyerFileScreen extends ConsumerWidget {
     final payments = isOwner
         ? ref.watch(paymentsProvider).value ?? const <Payment>[]
         : const <Payment>[];
+    final expenses = isOwner
+        ? ref.watch(expensesProvider).value ?? const <Expense>[]
+        : const <Expense>[];
 
     const muted = TextStyle(
       fontFamily: appFontFamily,
@@ -99,6 +103,15 @@ class BuyerFileScreen extends ConsumerWidget {
                 LabelValueRow(label: S.address, value: buyer.address),
             ],
           ),
+          if (isOwner)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: FilledButton(
+                onPressed: () =>
+                    context.push('/money/payments/new?party=$buyerId'),
+                child: const Text(S.factoryPaidMe),
+              ),
+            ),
           SectionCard(
             title: S.trucksTitle,
             children: [
@@ -106,7 +119,12 @@ class BuyerFileScreen extends ConsumerWidget {
                 const Text(S.noTrucks, style: muted)
               else
                 for (final t in trucks) ...[
-                  _TruckRow(t, isOwner: isOwner, price: prices[t.id]),
+                  _TruckRow(
+                    t,
+                    isOwner: isOwner,
+                    price: prices[t.id],
+                    expenses: expenses,
+                  ),
                   const Divider(height: 12),
                 ],
             ],
@@ -122,6 +140,7 @@ class BuyerFileScreen extends ConsumerWidget {
               ],
             ),
           if (isOwner) _AccountCard(buyerId, movements, prices, payments),
+          if (isOwner) _PaymentsCard(buyerId, payments),
           ?photosSlot,
         ],
       ),
@@ -132,11 +151,17 @@ class BuyerFileScreen extends ConsumerWidget {
 /// One truck: plate, boxes and agency net; owner also sees the sale (tap opens
 /// step 2). Cancelled trucks stay listed, tagged, with no sale.
 class _TruckRow extends StatelessWidget {
-  const _TruckRow(this.truck, {required this.isOwner, required this.price});
+  const _TruckRow(
+    this.truck, {
+    required this.isOwner,
+    required this.price,
+    required this.expenses,
+  });
 
   final Movement truck;
   final bool isOwner;
   final ShipmentPrice? price;
+  final List<Expense> expenses;
 
   @override
   Widget build(BuildContext context) {
@@ -183,6 +208,13 @@ class _TruckRow extends StatelessWidget {
           InkWell(
             onTap: () => context.push('/truck/${t.id}/complete'),
             child: _TruckSale(price),
+          ),
+        if (isOwner && !cancelled && (price?.saleLines.isNotEmpty ?? false))
+          LabelValueRow(
+            label: S.afterLabour,
+            value: formatMoney(
+              truckNetAfterLabourMillimes(t.id, {t.id: price!}, expenses),
+            ),
           ),
       ],
     );
@@ -241,6 +273,24 @@ class _AccountCard extends StatelessWidget {
           valueColor: owes > 0 ? AppColors.negative : AppColors.positive,
         ),
       ],
+    );
+  }
+}
+
+class _PaymentsCard extends StatelessWidget {
+  const _PaymentsCard(this.buyerId, this.payments);
+
+  final String buyerId;
+  final List<Payment> payments;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = payments.where((p) => p.partyId == buyerId).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    if (mine.isEmpty) return const SizedBox.shrink();
+    return SectionCard(
+      title: S.paymentsTitle,
+      children: [for (final p in mine) PaymentTile(payment: p)],
     );
   }
 }

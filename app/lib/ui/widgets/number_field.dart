@@ -15,6 +15,12 @@ int? parseKgToGrams(String input) {
   return d == null ? null : kgToGrams(d);
 }
 
+/// Dinars typed by the user, as millimes; null when empty/invalid.
+int? parseDinarsToMillimes(String input) {
+  final d = parseNumber(input);
+  return d == null ? null : dinarsToMillimes(d);
+}
+
 /// Numeric entry: numeric keyboard, large bold text. Parsing (Arabic-Indic
 /// digits, `,` / `٫` separators) is [parseNumber]'s job, done by the caller
 /// through [parseCount] / [parseKgToGrams], so nothing is filtered while typing.

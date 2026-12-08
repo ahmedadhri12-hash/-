@@ -159,4 +159,24 @@ class S {
   static const pendingDeliveries = 'مخاطر تستنّى السوم';
   static const pendingTrucks = 'كاميونات تستنّى وزن المعمل';
   static const nothingPending = 'ما فما حتى حاجة تستنّى';
+
+  // Payments and expenses (owner only)
+  static const payFarmer = 'خلّصت الفلاح';
+  static const factoryPaidMe = 'المعمل خلّصني';
+  static const editPayment = 'تصليح الدفعة';
+  static const amountField = 'المبلغ (د)';
+  static const dateField = 'التاريخ';
+  static const amountMustBePositive = 'المبلغ لازم أكثر من صفر';
+  static const confirmCancelMoney = 'تأكيد إلغاء هذا المبلغ؟';
+  static const expensesTitle = 'المصاريف';
+  static const newExpense = 'مصروف جديد';
+  static const editExpense = 'تصليح المصروف';
+  static const expenseCategory = 'صنف المصروف';
+  static const addCategory = 'زيد نوع';
+  static const newCategoryField = 'النوع الجديد';
+  static const truckLinkField = 'كاميو (اختياري)';
+  static const noTruckLink = 'بدون كاميو';
+  static const noExpenses = 'ما فما حتى مصروف';
+  static const expensesTotal = 'جملة المصاريف';
+  static const afterLabour = 'بعد اليد العاملة';
 }

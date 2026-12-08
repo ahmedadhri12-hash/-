@@ -175,7 +175,7 @@ void main() {
     expect(find.text(S.paymentsTitle), findsNothing);
   });
 
-  testWidgets('owner sees the money section and can open payments',
+  testWidgets('owner sees the money section and can open expenses',
       (tester) async {
     final db = FakeFirebaseFirestore();
     await _seed(db, uid: 'owner1', role: 'owner');
@@ -187,7 +187,7 @@ void main() {
 
     await tester.tap(find.text(S.moneySection));
     await tester.pumpAndSettle();
-    expect(_location(c), '/money/payments');
+    expect(_location(c), '/money/expenses');
   });
 
   testWidgets('ready owner with a missing active season gets it created',

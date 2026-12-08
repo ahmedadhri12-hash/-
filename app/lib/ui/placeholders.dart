@@ -49,8 +49,13 @@ class HomePlaceholder extends ConsumerWidget {
             Card(
               child: ListTile(
                 title: const Text(S.moneySection),
-                onTap: () => context.go('/money/payments'),
+                onTap: () => context.go('/money/expenses'),
               ),
+            ),
+          if (session.isOwner)
+            ListTile(
+              title: const Text(S.newExpense),
+              onTap: () => context.push('/money/expenses/new'),
             ),
           ListTile(
             title: const Text(S.newDelivery),
@@ -80,16 +85,6 @@ class HomePlaceholder extends ConsumerWidget {
       ),
     );
   }
-}
-
-class PaymentsPlaceholder extends StatelessWidget {
-  const PaymentsPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text(S.paymentsTitle)),
-    body: const Center(child: Text(S.paymentsTitle)),
-  );
 }
 
 class SplashScreen extends StatelessWidget {

@@ -10,6 +10,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
+import '../money/money_actions.dart';
 import '../movements/movement_actions.dart';
 import '../widgets/call_button.dart';
 import '../widgets/money_text.dart';
@@ -125,6 +126,15 @@ class FarmerFileScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (isOwner)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: FilledButton(
+                onPressed: () =>
+                    context.push('/money/payments/new?party=$farmerId'),
+                child: const Text(S.payFarmer),
+              ),
+            ),
           SectionCard(
             title: S.deliveriesTitle,
             children: [
@@ -150,6 +160,7 @@ class FarmerFileScreen extends ConsumerWidget {
             ],
           ),
           if (isOwner) _AccountCard(farmerId, movements, prices, payments),
+          if (isOwner) _PaymentsCard(farmerId, payments),
           ?photosSlot,
         ],
       ),
@@ -263,6 +274,24 @@ class _AccountCard extends StatelessWidget {
           valueColor: owed > 0 ? AppColors.negative : AppColors.positive,
         ),
       ],
+    );
+  }
+}
+
+class _PaymentsCard extends StatelessWidget {
+  const _PaymentsCard(this.farmerId, this.payments);
+
+  final String farmerId;
+  final List<Payment> payments;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = payments.where((p) => p.partyId == farmerId).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    if (mine.isEmpty) return const SizedBox.shrink();
+    return SectionCard(
+      title: S.paymentsTitle,
+      children: [for (final p in mine) PaymentTile(payment: p)],
     );
   }
 }

@@ -140,6 +140,7 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
     final buyersA = ref.watch(buyersProvider);
     final pricesA = ref.watch(shipmentPricesProvider);
     final settingsA = ref.watch(settingsProvider);
+    final expensesA = ref.watch(expensesProvider);
     final truck = (movementsA.value ?? const <Movement>[])
         .where((m) => m.id == widget.truckId && m.kind == MovementKind.shipment)
         .firstOrNull;
@@ -148,6 +149,7 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
         !buyersA.hasValue ||
         !pricesA.hasValue ||
         !settingsA.hasValue ||
+        !expensesA.hasValue ||
         truck == null) {
       return Scaffold(
         appBar: AppBar(title: title),
@@ -200,6 +202,17 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
                     LabelValueRow(
                       label: S.agencyNet,
                       value: agencyNet == null ? '—' : formatKg(agencyNet),
+                    ),
+                    // Saved sale minus the expenses linked to this truck.
+                    LabelValueRow(
+                      label: S.afterLabour,
+                      value: formatMoney(
+                        truckNetAfterLabourMillimes(
+                          truck.id,
+                          pricesA.requireValue,
+                          expensesA.requireValue,
+                        ),
+                      ),
                     ),
                   ],
                 ),
