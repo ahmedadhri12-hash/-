@@ -56,6 +56,15 @@ class HomePlaceholder extends ConsumerWidget {
             title: const Text(S.newDelivery),
             onTap: () => context.push('/delivery/new'),
           ),
+          ListTile(
+            title: const Text(S.newTruck),
+            onTap: () => context.push('/truck/new'),
+          ),
+          if (session.isOwner)
+            ListTile(
+              title: const Text(S.pendingTitle),
+              onTap: () => context.push('/pending'),
+            ),
           for (final k in const [
             MovementKind.factoryBoxesIn,
             MovementKind.factoryBoxesReturn,

@@ -17,6 +17,9 @@ import 'ui/farmers/farmers_list_screen.dart';
 import 'ui/movements/box_movement_form_screen.dart';
 import 'ui/movements/delivery_form_screen.dart';
 import 'ui/movements/movement_history_screen.dart';
+import 'ui/movements/pending_lists_screen.dart';
+import 'ui/movements/truck_completion_screen.dart';
+import 'ui/movements/truck_form_screen.dart';
 import 'ui/placeholders.dart';
 import 'ui/settings/settings_screen.dart';
 
@@ -119,7 +122,14 @@ String? redirectFor(Session session, String location) {
       final edit = RegExp(r'^/(farmers|buyers)/[^/]+/edit$').hasMatch(location);
       // Movement history is the owner's.
       final history = RegExp(r'^/movements/[^/]+/history$').hasMatch(location);
-      return (money || edit || history) && !session.isOwner ? '/' : null;
+      // Completing a truck (factory weight, prices) and the pending lists are
+      // the owner's.
+      final ownerOnly =
+          RegExp(r'^/truck/[^/]+/complete$').hasMatch(location) ||
+          location == '/pending';
+      return (money || edit || history || ownerOnly) && !session.isOwner
+          ? '/'
+          : null;
   }
 }
 
@@ -141,14 +151,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const PaymentsPlaceholder(),
       ),
       GoRoute(path: '/farmers', builder: (_, _) => const FarmersListScreen()),
-      GoRoute(path: '/farmers/new', builder: (_, _) => const FarmerFormScreen()),
+      GoRoute(
+        path: '/farmers/new',
+        builder: (_, _) => const FarmerFormScreen(),
+      ),
       GoRoute(
         path: '/farmers/:id/edit',
         builder: (_, st) => FarmerFormScreen(farmerId: st.pathParameters['id']),
       ),
       GoRoute(
         path: '/farmers/:id',
-        builder: (_, st) => FarmerFileScreen(farmerId: st.pathParameters['id']!),
+        builder: (_, st) =>
+            FarmerFileScreen(farmerId: st.pathParameters['id']!),
       ),
       GoRoute(path: '/buyers', builder: (_, _) => const BuyersListScreen()),
       GoRoute(path: '/buyers/new', builder: (_, _) => const BuyerFormScreen()),
@@ -177,6 +191,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           farmerId: st.uri.queryParameters['farmerId'],
         ),
       ),
+      GoRoute(
+        path: '/truck/new',
+        builder: (_, st) =>
+            TruckFormScreen(editId: st.uri.queryParameters['edit']),
+      ),
+      GoRoute(
+        path: '/truck/:id/complete',
+        builder: (_, st) =>
+            TruckCompletionScreen(truckId: st.pathParameters['id']!),
+      ),
+      GoRoute(path: '/pending', builder: (_, _) => const PendingListsScreen()),
       GoRoute(
         path: '/movements/:id/history',
         builder: (_, st) =>

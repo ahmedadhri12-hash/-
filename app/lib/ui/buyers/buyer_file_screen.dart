@@ -39,26 +39,22 @@ class BuyerFileScreen extends ConsumerWidget {
     final trucks =
         movements
             .where(
-              (m) =>
-                  !m.isCancelled &&
-                  m.kind == MovementKind.shipment &&
-                  m.buyerId == buyerId,
+              (m) => m.kind == MovementKind.shipment && m.buyerId == buyerId,
             )
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date));
     // Box movements owned by this factory (the box owner is the buyer).
-    final boxMovements =
-        buyer.type == BuyerType.factory
-            ? (movements
-                  .where(
-                    (m) =>
-                        m.buyerId == buyerId &&
-                        m.kind != MovementKind.delivery &&
-                        m.kind != MovementKind.shipment,
-                  )
-                  .toList()
-                ..sort((a, b) => a.date.compareTo(b.date)))
-            : const <Movement>[];
+    final boxMovements = buyer.type == BuyerType.factory
+        ? (movements
+              .where(
+                (m) =>
+                    m.buyerId == buyerId &&
+                    m.kind != MovementKind.delivery &&
+                    m.kind != MovementKind.shipment,
+              )
+              .toList()
+            ..sort((a, b) => a.date.compareTo(b.date)))
+        : const <Movement>[];
     final prices = isOwner
         ? ref.watch(shipmentPricesProvider).value ??
               const <String, ShipmentPrice>{}
@@ -78,7 +74,8 @@ class BuyerFileScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(buyer.name),
         leading: BackButton(
-          onPressed: () => context.canPop() ? context.pop() : context.go('/buyers'),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/buyers'),
         ),
         actions: [
           if (isOwner)
@@ -109,15 +106,7 @@ class BuyerFileScreen extends ConsumerWidget {
                 const Text(S.noTrucks, style: muted)
               else
                 for (final t in trucks) ...[
-                  LabelValueRow(
-                    label:
-                        '${formatDayMonth(t.date)} · ${t.truck?.plate ?? ''}',
-                    value: [
-                      S.boxesCount(t.boxCount),
-                      if (t.netGrams != null) formatKg(t.netGrams!),
-                    ].join(' · '),
-                  ),
-                  if (isOwner) _TruckSale(prices[t.id]),
+                  _TruckRow(t, isOwner: isOwner, price: prices[t.id]),
                   const Divider(height: 12),
                 ],
             ],
@@ -136,6 +125,66 @@ class BuyerFileScreen extends ConsumerWidget {
           ?photosSlot,
         ],
       ),
+    );
+  }
+}
+
+/// One truck: plate, boxes and agency net; owner also sees the sale (tap opens
+/// step 2). Cancelled trucks stay listed, tagged, with no sale.
+class _TruckRow extends StatelessWidget {
+  const _TruckRow(this.truck, {required this.isOwner, required this.price});
+
+  final Movement truck;
+  final bool isOwner;
+  final ShipmentPrice? price;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = truck;
+    final cancelled = t.isCancelled;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Opacity(
+                opacity: cancelled ? 0.6 : 1,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${formatDayMonth(t.date)} · ${t.truck?.plate ?? ''}'
+                      '${cancelled ? ' · ${S.cancelledTag}' : ''}',
+                      style: const TextStyle(
+                        fontFamily: appFontFamily,
+                        fontSize: 16,
+                      ),
+                    ),
+                    Text(
+                      [
+                        S.boxesCount(t.boxCount),
+                        if (t.netGrams != null) formatKg(t.netGrams!),
+                      ].join(' · '),
+                      style: const TextStyle(
+                        fontFamily: appFontFamily,
+                        fontSize: 14,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            MovementActions(movement: t),
+          ],
+        ),
+        if (isOwner && !cancelled)
+          InkWell(
+            onTap: () => context.push('/truck/${t.id}/complete'),
+            child: _TruckSale(price),
+          ),
+      ],
     );
   }
 }

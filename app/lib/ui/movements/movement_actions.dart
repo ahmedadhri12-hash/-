@@ -59,9 +59,11 @@ String? lastUsedFactoryId(
   return used.firstOrNull?.buyerId;
 }
 
-String editLocation(Movement m) => m.kind == MovementKind.delivery
-    ? '/delivery/new?edit=${m.id}'
-    : '/boxes/new?kind=${m.kind.name}&edit=${m.id}';
+String editLocation(Movement m) => switch (m.kind) {
+  MovementKind.delivery => '/delivery/new?edit=${m.id}',
+  MovementKind.shipment => '/truck/new?edit=${m.id}',
+  _ => '/boxes/new?kind=${m.kind.name}&edit=${m.id}',
+};
 
 /// Menu with تصليح / إلغاء (when permitted) and السجل (owner). Renders nothing
 /// when no action is available.

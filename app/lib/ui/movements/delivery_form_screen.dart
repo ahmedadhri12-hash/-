@@ -10,8 +10,8 @@ import '../../theme.dart';
 import '../format.dart';
 import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
-import '../widgets/stat_card.dart';
 import 'movement_actions.dart';
+import 'net_card.dart';
 
 String _dinarsText(int millimes) =>
     millimes % 1000 == 0 ? '${millimes ~/ 1000}' : (millimes / 1000).toString();
@@ -354,7 +354,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               onChanged: (v) => setState(() => _variety = v),
             ),
             const SizedBox(height: 12),
-            _NetCard(
+            NetCard(
               gross: _grossGrams,
               boxes: _boxCount,
               tare: _tareGrams,
@@ -395,55 +395,6 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
                   : () => _save(isOwner, existing),
               child: const Text(S.save),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Live صافي: `520 − (10 × 2)` and the result.
-class _NetCard extends StatelessWidget {
-  const _NetCard({
-    required this.gross,
-    required this.boxes,
-    required this.tare,
-    required this.net,
-  });
-
-  final int? gross;
-  final int? boxes;
-  final int? tare;
-  final int? net;
-
-  @override
-  Widget build(BuildContext context) {
-    final formula = gross == null || boxes == null || tare == null
-        ? ''
-        : '${kgNumber(gross!)} − ($boxes × ${kgNumber(tare!)})';
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            StatCard(
-              value: net == null || net! <= 0 ? '—' : formatKg(net!),
-              label: S.netShort,
-              color: net != null && net! <= 0
-                  ? AppColors.negative
-                  : AppColors.primary,
-            ),
-            if (formula.isNotEmpty)
-              Text(
-                formula,
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(
-                  fontFamily: appFontFamily,
-                  fontSize: 16,
-                  color: AppColors.muted,
-                ),
-              ),
           ],
         ),
       ),

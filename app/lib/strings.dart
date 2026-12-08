@@ -62,7 +62,8 @@ class S {
   static const noFarmers = 'ما فما حتى فلاح';
   static const noBuyers = 'ما فما حتى مشتري';
   static const farmerNumber = 'نومرو';
-  static String farmerHeader(int number, String name) => 'نومرو $number — $name';
+  static String farmerHeader(int number, String name) =>
+      'نومرو $number — $name';
   static const name = 'الاسم';
   static const phone = 'التليفون';
   static const address = 'العنوان';
@@ -135,4 +136,27 @@ class S {
   static const yes = 'نعم';
   static const no = 'لا';
   static const movementNotAllowed = 'ما تنجمش تبدّل هذه الحركة';
+
+  // Trucks (two-step) and pending lists
+  static const newTruck = 'كاميو جديد';
+  static const editTruck = 'تصليح الكاميو';
+  static const completeTruck = 'وزن المعمل والسوم';
+  static const buyerField = 'الشاري';
+  static const plateField = 'نومرو الكاميو';
+  static const driverNameField = 'اسم السائق';
+  static const driverPhoneField = 'تلفون السائق';
+  static const varietyLinesTitle = 'الصافي حسب النوع (اختياري)';
+  static const addVarietyLine = 'زيد نوع';
+  static const linesMustEqualNet = 'مجموع الأنواع لازم يساوي الصافي';
+  static String boxesExceedWarning(int count, int full) =>
+      'الصناديق ($count) أكثر من الممتلئة في الوكالة ($full)';
+  static const kgUnit = 'كغ';
+  static const agencyNet = 'صافي الوكالة';
+  static const factoryKgField = 'وزن المعمل (كغ)';
+  static const factoryTotal = 'وزن المعمل (الجملة)';
+  static const weightDifference = 'الفرق (وزن المعمل − صافي الوكالة)';
+  static const pendingTitle = 'تستنّى';
+  static const pendingDeliveries = 'مخاطر تستنّى السوم';
+  static const pendingTrucks = 'كاميونات تستنّى وزن المعمل';
+  static const nothingPending = 'ما فما حتى حاجة تستنّى';
 }
