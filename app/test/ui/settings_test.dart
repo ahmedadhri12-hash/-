@@ -40,7 +40,7 @@ Future<FakeFirebaseFirestore> _seeded() async {
       boxCount: 10,
       tareGrams: 2000,
       grossGrams: 451000,
-      variety: 'دقلة نور',
+      variety: 'صنف أول',
       createdBy: 'owner1',
     ),
     price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2000),
@@ -313,21 +313,21 @@ void main() {
   ) async {
     final db = await _seeded();
     final repo = repoFor(db);
-    await repo.setVarietyHidden('كنتيشي', hidden: true);
-    await repo.setVarietyHidden('دقلة نور', hidden: true);
+    await repo.setVarietyHidden('مجبودة', hidden: true);
+    await repo.setVarietyHidden('صنف أول', hidden: true);
     final id = (await db.collection('movements').get()).docs.single.id;
 
     // New delivery: the hidden ones are not offered, the others are.
     await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new');
     await tester.tap(find.byKey(const Key('varietyPicker')));
     await tester.pumpAndSettle();
-    expect(find.text('علّيق'), findsOneWidget);
-    expect(find.text('كنتيشي'), findsNothing);
-    expect(find.text('دقلة نور'), findsNothing);
+    expect(find.text('صنف ثاني'), findsOneWidget);
+    expect(find.text('مجبودة'), findsNothing);
+    expect(find.text('صنف أول'), findsNothing);
 
-    // The existing delivery (دقلة نور, now hidden) still shows its name.
+    // The existing delivery (صنف أول, now hidden) still shows its name.
     await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new?edit=$id');
-    expect(find.text('دقلة نور'), findsWidgets);
+    expect(find.text('صنف أول'), findsWidgets);
   });
 
   testWidgets('an old-season movement stays editable after the switch', (

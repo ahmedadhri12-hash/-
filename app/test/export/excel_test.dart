@@ -18,7 +18,7 @@ Movement _delivery(String id, {String status = 'active', int gross = 120000}) =>
       boxCount: 10,
       tareGrams: 2000,
       grossGrams: gross,
-      variety: 'دقلة نور',
+      variety: 'صنف أول',
       createdBy: 'u1',
       status: status,
     );
@@ -87,7 +87,7 @@ void main() {
           factoryWeightGrams: 250000,
           saleLines: [
             SaleLine(
-              variety: 'دقلة نور',
+              variety: 'صنف أول',
               factoryGrams: 250000,
               priceMillimesPerKg: 3000,
             ),
@@ -154,7 +154,7 @@ void main() {
           factoryWeightGrams: 250000,
           saleLines: [
             SaleLine(
-              variety: 'دقلة نور',
+              variety: 'صنف أول',
               factoryGrams: 250000,
               priceMillimesPerKg: 3000,
             ),

@@ -640,7 +640,18 @@ class AppSettings {
       if (!hiddenExpenseCategories.contains(c)) c,
   ];
 
-  static const defaultVarieties = ['دقلة نور', 'علّيق', 'كنتيشي', 'أخرى'];
+  static const defaultVarieties = [
+    'صنف أول',
+    'صنف ثاني',
+    'مجبودة',
+    'بث صنف أول',
+    'بث صنف ثاني',
+    'بث مجبودة',
+    'ميني',
+    'كاج',
+    'عرجون',
+    'علفة',
+  ];
   static const defaultExpenseCategories = [
     'يد عاملة تعبية',
     'يد عاملة أخرى',

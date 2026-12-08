@@ -23,7 +23,7 @@
 - A factory truck carries only that factory's boxes (box owner = buyer).
 - Nothing is ever deleted: cancel = `status: 'cancelled'` (excluded from all totals, still listed); edit = new version + history doc.
 - Workers: can create operational movements and photos; can edit/cancel only their own movements on the same calendar day; never read prices, factory weight, payments, expenses, profit, or others' photos.
-- Default varieties: دقلة نور، علّيق، كنتيشي، أخرى. Default expense categories: يد عاملة تعبية، يد عاملة أخرى، كراء، ضوء وماء، أخرى. Owner can add to both.
+- Default varieties (date grades, "صنف"): صنف أول، صنف ثاني، مجبودة، بث صنف أول، بث صنف ثاني، بث مجبودة، ميني، كاج، عرجون، علفة. Default expense categories: يد عاملة تعبية، يد عاملة أخرى، كراء، ضوء وماء، أخرى. Owner can add to both.
 - Overdue-boxes alert threshold default: 10 days (owner-editable setting).
 - Photos: JPEG, longest side 1280 px, quality 70, must be < 900 KB, stored as a Firestore `Blob` in `photos/{id}`; never loaded in lists.
 - Worker login: username + password; Firebase email = `<username>@agency.local`.

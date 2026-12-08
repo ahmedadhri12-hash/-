@@ -77,12 +77,12 @@ FilledButton _saveButton(WidgetTester t) =>
     t.widget<FilledButton>(find.widgetWithText(FilledButton, S.save));
 
 Future<void> _completeTwoLines(WidgetTester t) async {
-  await _pick(t, 'lineVariety0', 'دقلة نور');
+  await _pick(t, 'lineVariety0', 'صنف أول');
   await _type(t, 'lineKg0', '6000');
   await _type(t, 'linePrice0', '3.5');
   await t.tap(find.text(S.addVarietyLine));
   await t.pumpAndSettle();
-  await _pick(t, 'lineVariety1', 'علّيق');
+  await _pick(t, 'lineVariety1', 'صنف ثاني');
   await _type(t, 'lineKg1', '4000');
   await _type(t, 'linePrice1', '1.5');
 }
@@ -211,7 +211,7 @@ void main() {
     await _type(tester, 'gross', '500');
     await tester.tap(find.text(S.addVarietyLine));
     await tester.pumpAndSettle();
-    await _pick(tester, 'lineVariety0', 'دقلة نور');
+    await _pick(tester, 'lineVariety0', 'صنف أول');
     await _type(tester, 'lineKg0', '300');
     await tester.tap(find.text(S.save));
     await tester.pumpAndSettle();
@@ -223,7 +223,7 @@ void main() {
     final lines =
         (await s.db.collection('movements').get()).docs.single['varietyLines']
             as List;
-    expect(lines.single, {'variety': 'دقلة نور', 'agencyNetGrams': 500000});
+    expect(lines.single, {'variety': 'صنف أول', 'agencyNetGrams': 500000});
   });
 
   testWidgets('failed save re-enables the form and shows a snackbar', (
@@ -333,7 +333,7 @@ void main() {
       boxCount: 10,
       tareGrams: 2000,
       grossGrams: 520000,
-      variety: 'دقلة نور',
+      variety: 'صنف أول',
       createdBy: 'owner1',
     );
     final noPrice = await repo.addMovement(delivery());

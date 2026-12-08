@@ -36,7 +36,7 @@ Movement _delivery({
   boxCount: 0,
   tareGrams: 0,
   grossGrams: gross,
-  variety: 'دقلة نور',
+  variety: 'صنف أول',
   createdBy: 'owner1',
 );
 
@@ -90,12 +90,12 @@ Future<FakeFirebaseFirestore> _scenario() async {
       factoryWeightGrams: 10000000,
       saleLines: [
         SaleLine(
-          variety: 'دقلة نور',
+          variety: 'صنف أول',
           factoryGrams: 6000000,
           priceMillimesPerKg: 3500,
         ),
         SaleLine(
-          variety: 'علّيق',
+          variety: 'صنف ثاني',
           factoryGrams: 4000000,
           priceMillimesPerKg: 1500,
         ),

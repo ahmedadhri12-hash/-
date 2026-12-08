@@ -41,7 +41,7 @@ Future<FakeFirebaseFirestore> _seeded() async {
       boxCount: 25,
       tareGrams: 2000,
       grossGrams: 550000,
-      variety: 'دقلة نور',
+      variety: 'صنف أول',
       createdBy: 'owner1',
     ),
     price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2500),

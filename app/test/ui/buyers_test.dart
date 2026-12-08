@@ -43,7 +43,7 @@ Future<(FakeFirebaseFirestore, String)> _seeded() async {
       factoryWeightGrams: 4900000,
       saleLines: const [
         SaleLine(
-          variety: 'دقلة نور',
+          variety: 'صنف أول',
           factoryGrams: 4900000,
           priceMillimesPerKg: 3000,
         ),

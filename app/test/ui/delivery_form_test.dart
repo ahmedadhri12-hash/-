@@ -36,7 +36,7 @@ Future<void> _pick(WidgetTester t, String key, String text) async {
 Future<void> _fillDelivery(WidgetTester t, {String gross = '520'}) async {
   await _pick(t, 'farmerPicker', S.farmerPick(17, 'محمد بن علي'));
   await _pick(t, 'factoryPicker', 'معمل الواحة');
-  await _pick(t, 'varietyPicker', 'دقلة نور');
+  await _pick(t, 'varietyPicker', 'صنف أول');
   await _type(t, 'boxes', '10');
   await _type(t, 'tare', '2');
   await _type(t, 'gross', gross);
@@ -116,7 +116,7 @@ void main() {
       expect(m.farmerId, farmerId);
       expect(m.buyerId, isNotNull);
       expect(m.createdBy, 'worker1');
-      expect(m.variety, 'دقلة نور');
+      expect(m.variety, 'صنف أول');
       expect((await db.collection('movementPrices').get()).docs, isEmpty);
     },
   );
@@ -203,7 +203,7 @@ void main() {
       boxCount: 10,
       tareGrams: 2000,
       grossGrams: 520000,
-      variety: 'دقلة نور',
+      variety: 'صنف أول',
       createdBy: 'worker1',
     );
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
@@ -250,7 +250,7 @@ void main() {
         boxCount: 10,
         tareGrams: 2000,
         grossGrams: 520000,
-        variety: 'دقلة نور',
+        variety: 'صنف أول',
         createdBy: 'owner1',
       ),
       price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2500),
@@ -385,7 +385,7 @@ void kindAndNetTests() {
           boxCount: 10,
           tareGrams: 2000,
           grossGrams: 520000,
-          variety: 'دقلة نور',
+          variety: 'صنف أول',
           createdBy: 'owner1',
         ),
         price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2500),

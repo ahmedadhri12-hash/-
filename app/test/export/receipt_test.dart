@@ -15,7 +15,7 @@ Movement _delivery({String status = 'active'}) => Movement(
   boxCount: 10,
   tareGrams: 2000,
   grossGrams: 120000,
-  variety: 'دقلة نور',
+  variety: 'صنف أول',
   createdBy: 'u1',
   status: status,
 );
@@ -68,7 +68,7 @@ void main() {
     expect(map[S.receiptTare], '2 كغ');
     expect(map[S.receiptNet], '100 كغ');
     expect(map[S.receiptBoxes], '10');
-    expect(map[S.receiptVariety], 'دقلة نور');
+    expect(map[S.receiptVariety], 'صنف أول');
     expect(map[S.receiptDelivery], '3');
   });
 

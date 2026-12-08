@@ -103,8 +103,8 @@ void main() {
       final t = mv(MovementKind.shipment, buyer: 'F', id: 't1');
       final prices = {
         't1': const ShipmentPrice(movementId: 't1', factoryWeightGrams: 10000000, saleLines: [
-          SaleLine(variety: 'دقلة نور', factoryGrams: 6000000, priceMillimesPerKg: 3500),
-          SaleLine(variety: 'علّيق', factoryGrams: 4000000, priceMillimesPerKg: 1500),
+          SaleLine(variety: 'صنف أول', factoryGrams: 6000000, priceMillimesPerKg: 3500),
+          SaleLine(variety: 'صنف ثاني', factoryGrams: 4000000, priceMillimesPerKg: 1500),
         ]),
       };
       final a = buyerAccount('F', [t], prices, [pay(PaymentDirection.fromBuyer, 'F', 20000000)]);
@@ -133,21 +133,21 @@ void main() {
   group('stock', () {
     test('per variety and total', () {
       final ms = [
-        mv(MovementKind.delivery, farmer: 'A', gross: 1000, boxes: 0, tare: 0, variety: 'دقلة نور'),
-        mv(MovementKind.delivery, farmer: 'A', gross: 500, boxes: 0, tare: 0, variety: 'علّيق'),
+        mv(MovementKind.delivery, farmer: 'A', gross: 1000, boxes: 0, tare: 0, variety: 'صنف أول'),
+        mv(MovementKind.delivery, farmer: 'A', gross: 500, boxes: 0, tare: 0, variety: 'صنف ثاني'),
         mv(MovementKind.shipment, buyer: 'F', gross: 300, boxes: 0, tare: 0, lines: [
-          const VarietyLine(variety: 'دقلة نور', agencyNetGrams: 300),
+          const VarietyLine(variety: 'صنف أول', agencyNetGrams: 300),
         ]),
         mv(MovementKind.shipment, buyer: 'F', gross: 100, boxes: 0, tare: 0, lines: [
           const VarietyLine(variety: 'الكل', agencyNetGrams: 100),
         ]),
         mv(MovementKind.shipment, buyer: 'F', gross: 50, boxes: 0, tare: 0),
         mv(MovementKind.delivery,
-            farmer: 'A', gross: 9999, boxes: 0, tare: 0, variety: 'علّيق', status: 'cancelled'),
+            farmer: 'A', gross: 9999, boxes: 0, tare: 0, variety: 'صنف ثاني', status: 'cancelled'),
       ];
       final s = datesStockGrams(ms);
-      expect(s['دقلة نور'], 700);
-      expect(s['علّيق'], 500);
+      expect(s['صنف أول'], 700);
+      expect(s['صنف ثاني'], 500);
       expect(s['الكل'], -100);
       expect(totalStockGrams(ms), 1500 - 450);
     });
@@ -163,7 +163,7 @@ void main() {
     final prices = {'d1': const DeliveryPrice(movementId: 'd1', buyPriceMillimesPerKg: 2000)};
     final sprices = {
       't1': const ShipmentPrice(movementId: 't1', factoryWeightGrams: 950000, saleLines: [
-        SaleLine(variety: 'دقلة نور', factoryGrams: 950000, priceMillimesPerKg: 3000),
+        SaleLine(variety: 'صنف أول', factoryGrams: 950000, priceMillimesPerKg: 3000),
       ]),
     };
     Summary run({List<Expense>? ex, List<Payment>? pays, DateRange? r}) => summarize(

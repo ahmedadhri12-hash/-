@@ -12,7 +12,7 @@ void main() {
     boxCount: 10,
     tareGrams: 2000,
     grossGrams: 520000,
-    variety: 'دقلة نور',
+    variety: 'صنف أول',
     note: '',
     status: 'active',
     createdBy: 'u1',
@@ -29,8 +29,8 @@ void main() {
     grossGrams: 5200000,
     truck: const Truck(plate: '123 تونس 4567', driverName: 'علي', driverPhone: '22123456'),
     varietyLines: const [
-      VarietyLine(variety: 'دقلة نور', agencyNetGrams: 3000000),
-      VarietyLine(variety: 'علّيق', agencyNetGrams: 2000000),
+      VarietyLine(variety: 'صنف أول', agencyNetGrams: 3000000),
+      VarietyLine(variety: 'صنف ثاني', agencyNetGrams: 2000000),
     ],
     note: 'ملاحظة',
     status: 'cancelled',
@@ -85,7 +85,7 @@ void main() {
       movementId: 'm2',
       factoryWeightGrams: 4900000,
       saleLines: const [
-        SaleLine(variety: 'دقلة نور', factoryGrams: 2900000, priceMillimesPerKg: 2500),
+        SaleLine(variety: 'صنف أول', factoryGrams: 2900000, priceMillimesPerKg: 2500),
       ],
     );
     expect(ShipmentPrice.fromMap(price.toMap()), price);

@@ -40,7 +40,7 @@ Future<_Seed> _seeded() async {
       boxCount: 1,
       tareGrams: 2000,
       grossGrams: 346800,
-      variety: 'دقلة نور',
+      variety: 'صنف أول',
       createdBy: 'owner1',
     ),
     price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2500),

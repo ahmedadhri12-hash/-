@@ -15,7 +15,7 @@ Movement _delivery({int version = 1, String note = ''}) => Movement(
   boxCount: 10,
   grossGrams: 300000,
   tareGrams: 2000,
-  variety: 'دقلة نور',
+  variety: 'صنف أول',
   note: note,
   createdBy: 'ignored',
   version: version,
@@ -159,7 +159,7 @@ void main() {
       factoryWeightGrams: 1000000,
       saleLines: [
         SaleLine(
-          variety: 'دقلة نور',
+          variety: 'صنف أول',
           factoryGrams: 1000000,
           priceMillimesPerKg: 3000,
         ),

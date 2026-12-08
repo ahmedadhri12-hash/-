@@ -51,7 +51,7 @@ class S {
   static const agencyNameLabel = 'اسم الوكالة';
   static const overdueDaysLabel = 'أيام تأخّر الصناديق';
   static const overdueDaysInvalid = 'عدد صحيح من 1 وفوق';
-  static const varietiesSection = 'أنواع التمر';
+  static const varietiesSection = 'أصناف التمر';
   static const expenseCategoriesSection = 'أصناف المصاريف';
   static const addItem = 'زيد';
   static const newItemLabel = 'جديد';
@@ -130,7 +130,7 @@ class S {
   static const boxCountField = 'عدد الصناديق';
   static const tareKg = 'وزن الصندوق (كغ)';
   static const grossKg = 'القائم (كغ)';
-  static const varietyField = 'النوع';
+  static const varietyField = 'الصنف';
   static const buyPriceField = 'السوم (د/كغ)';
   static const netShort = 'صافي';
   static const negativeNet = 'القائم أقل من وزن الصناديق';
@@ -166,9 +166,9 @@ class S {
   static const plateField = 'نومرو الكاميو';
   static const driverNameField = 'اسم السائق';
   static const driverPhoneField = 'تلفون السائق';
-  static const varietyLinesTitle = 'الصافي حسب النوع (اختياري)';
-  static const addVarietyLine = 'زيد نوع';
-  static const linesMustEqualNet = 'مجموع الأنواع لازم يساوي الصافي';
+  static const varietyLinesTitle = 'الصافي حسب الصنف (اختياري)';
+  static const addVarietyLine = 'زيد صنف';
+  static const linesMustEqualNet = 'مجموع الأصناف لازم يساوي الصافي';
   static String boxesExceedWarning(int count, int full) =>
       'الصناديق ($count) أكثر من الممتلئة في الوكالة ($full)';
   static const kgUnit = 'كغ';
@@ -261,7 +261,7 @@ class S {
   static const receiptGross = 'قائم';
   static const receiptTare = 'وزن الصندوق';
   static const receiptNet = 'صافي';
-  static const receiptVariety = 'النوع';
+  static const receiptVariety = 'الصنف';
   static const receiptPrice = 'السوم';
   static const receiptValue = 'القيمة';
   static const receiptStatus = 'الحالة';
