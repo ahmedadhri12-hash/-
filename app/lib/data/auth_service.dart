@@ -69,10 +69,11 @@ Future<String> createWorkerAccount(
       throw e;
     }
   }
-  final ref = db.collection(Paths.users).doc(uid);
-  // The rules let a user read their own profile.
-  final existing = await ref.get();
-  if (!existing.exists) {
+  try {
+    final ref = db.collection(Paths.users).doc(uid);
+    // The rules let a user read their own profile.
+    final existing = await ref.get();
+    if (existing.exists) return uid;
     // The rules accept this write from the new account only while the
     // username is in settings/app.pendingWorkers.
     await ref.set({
@@ -81,36 +82,38 @@ Future<String> createWorkerAccount(
       'displayName': displayName.trim(),
       'active': true,
     });
+    return uid;
+  } finally {
+    await auth.signOut();
   }
-  await auth.signOut();
-  return uid;
 }
 
 /// Production creator: a second FirebaseApp has its own auth session, so the
-/// owner's stays untouched. Each creation uses a fresh app name: reusing a
-/// deleted app's name can hand back stale plugin instances.
+/// owner's stays untouched. The app is created once and never deleted:
+/// deleting it while its Firestore/Auth instances live, then creating it
+/// again, crashed the app on Android when adding a second worker.
 class SecondaryAppWorkerAccountCreator implements WorkerAccountCreator {
+  static const _appName = 'worker-signup';
+
   @override
   Future<String> create({
     required String username,
     required String password,
     required String displayName,
   }) async {
-    final app = await Firebase.initializeApp(
-      name: 'worker-${DateTime.now().microsecondsSinceEpoch}',
-      options: Firebase.app().options,
+    final app = Firebase.apps.any((a) => a.name == _appName)
+        ? Firebase.app(_appName)
+        : await Firebase.initializeApp(
+            name: _appName,
+            options: Firebase.app().options,
+          );
+    return createWorkerAccount(
+      FirebaseAuth.instanceFor(app: app),
+      FirebaseFirestore.instanceFor(app: app),
+      username: username,
+      password: password,
+      displayName: displayName,
     );
-    try {
-      return await createWorkerAccount(
-        FirebaseAuth.instanceFor(app: app),
-        FirebaseFirestore.instanceFor(app: app),
-        username: username,
-        password: password,
-        displayName: displayName,
-      );
-    } finally {
-      await app.delete();
-    }
   }
 }
 
