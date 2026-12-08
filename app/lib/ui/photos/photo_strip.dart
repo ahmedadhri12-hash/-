@@ -14,7 +14,7 @@ import 'photo_capture.dart';
 
 /// Horizontal strip of a party's (or truck's) voucher photos: thumbnails only,
 /// newest first, plus the add button. Cancelled photos stay, greyed and tagged.
-class PhotoStrip extends ConsumerWidget {
+class PhotoStrip extends ConsumerStatefulWidget {
   const PhotoStrip({
     super.key,
     required this.partyType,
@@ -27,9 +27,41 @@ class PhotoStrip extends ConsumerWidget {
   final String? movementId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PhotoStrip> createState() => _PhotoStripState();
+}
+
+class _PhotoStripState extends ConsumerState<PhotoStrip> {
+  /// A capture/compress/save flow is running: further taps are ignored.
+  bool _busy = false;
+
+  Future<void> _add() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await addPhotoFlow(
+        context,
+        ref,
+        partyType: widget.partyType,
+        partyId: widget.partyId,
+        movementId: widget.movementId,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final photos =
-        ref.watch(photosProvider((partyType, partyId, movementId))).value ??
+        ref
+            .watch(
+              photosProvider((
+                widget.partyType,
+                widget.partyId,
+                widget.movementId,
+              )),
+            )
+            .value ??
         const <PhotoThumb>[];
     final isOwner = ref.watch(isOwnerProvider);
     return SectionCard(
@@ -59,13 +91,7 @@ class PhotoStrip extends ConsumerWidget {
         OutlinedButton.icon(
           icon: const Icon(Icons.add_a_photo),
           label: const Text(S.addPhoto),
-          onPressed: () => addPhotoFlow(
-            context,
-            ref,
-            partyType: partyType,
-            partyId: partyId,
-            movementId: movementId,
-          ),
+          onPressed: _busy ? null : _add,
         ),
       ],
     );

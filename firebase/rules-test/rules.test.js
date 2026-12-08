@@ -585,6 +585,21 @@ describe('photos and photoData', () => {
     );
   });
 
+  test('app batch: photo v1 + history + photoData (with movementId), worker and owner', async () => {
+    for (const [uid, id] of [[W1, 'pb1'], [OWNER, 'pb2']]) {
+      const db = as(uid);
+      await assertSucceeds(
+        createVersioned(db, 'photos', id, { ...PHOTO, movementId: 'm1', partyType: 'truck', partyId: 'm1' }, uid, {
+          extra: (b) =>
+            b.set(doc(db, `photoData/${id}`), {
+              jpeg: Bytes.fromUint8Array(new Uint8Array(500 * 1024)),
+              createdBy: uid,
+            }),
+        }),
+      );
+    }
+  });
+
   test('photo in another user\'s name rejected', async () => {
     await assertFails(
       createVersioned(as(W1), 'photos', 'p3', PHOTO, W1, { override: { createdBy: W2 } }),

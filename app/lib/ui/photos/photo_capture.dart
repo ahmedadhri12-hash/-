@@ -79,7 +79,11 @@ Future<Uint8List> makeThumb(Uint8List raw) => compute(_thumb, raw);
 typedef PhotoPicker = Future<Uint8List?> Function(ImageSource source);
 
 Future<Uint8List?> _pickWithImagePicker(ImageSource source) async {
-  final file = await ImagePicker().pickImage(source: source);
+  final file = await ImagePicker().pickImage(
+    source: source,
+    maxWidth: 2560,
+    maxHeight: 2560,
+  );
   return file?.readAsBytes();
 }
 
@@ -155,7 +159,11 @@ Future<void> addPhotoFlow(
   required String partyId,
   String? movementId,
 }) async {
+  // Everything taken from context/ref happens here, before any await: the
+  // widget may be gone by the time the compression ends, the photo must not.
   final messenger = ScaffoldMessenger.of(context);
+  final repo = ref.read(repoProvider);
+  final picker = ref.read(photoPickerProvider);
   void fail(String text) =>
       messenger.showSnackBar(SnackBar(content: Text(text)));
 
@@ -180,10 +188,14 @@ Future<void> addPhotoFlow(
     ),
   );
   if (source == null || !context.mounted) return;
+  if (repo == null) {
+    fail(S.writeFailed(S.notSignedIn));
+    return;
+  }
 
   final Uint8List? raw;
   try {
-    raw = await ref.read(photoPickerProvider)(source);
+    raw = await picker(source);
   } catch (e) {
     fail(S.writeFailed(describeWriteError(e)));
     return;
@@ -195,9 +207,7 @@ Future<void> addPhotoFlow(
 
   try {
     final jpeg = await compressForUpload(raw);
-    final thumb = await makeThumb(raw);
-    final repo = ref.read(repoProvider);
-    if (repo == null) return;
+    final thumb = await makeThumb(jpeg);
     await repo.addPhoto(
       partyType: partyType,
       partyId: partyId,

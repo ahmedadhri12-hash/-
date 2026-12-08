@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:date_agency/app.dart';
 import 'package:date_agency/domain/models.dart';
 import 'package:date_agency/strings.dart';
 import 'package:date_agency/ui/photos/photo_capture.dart';
@@ -279,12 +280,50 @@ void main() {
         isTrue,
       );
     });
+    testWidgets('second tap during a flow is ignored; leaving the screen keeps '
+        'the photo', (t) async {
+      _tall(t);
+      final db = FakeFirebaseFirestore();
+      await seedUsers(db);
+      final f = await repoFor(db).addFarmer(number: 5, name: 'علي');
+      final raw = _jpeg(800, 600);
+      final c = await pumpAt(
+        t,
+        db,
+        uid: 'worker1',
+        location: '/farmers/$f',
+        overrides: [
+          photoPickerProvider.overrideWithValue((ImageSource s) async => raw),
+        ],
+      );
+      await t.tap(find.text(S.addPhoto));
+      await t.pumpAndSettle();
+      await t.tap(find.text(S.takePhoto));
+      await t.pumpAndSettle();
+      await t.tap(find.text(S.save));
+      await t.pump();
+      // Compression is running: the button is disabled, a tap does nothing.
+      await t.tap(find.text(S.addPhoto), warnIfMissed: false);
+      await t.pump();
+      expect(find.text(S.takePhoto), findsNothing);
+      // Navigate away mid-flight: the widget is disposed.
+      c.read(routerProvider).go('/');
+      await t.pumpAndSettle();
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(seconds: 1)),
+        );
+        await t.pumpAndSettle();
+      }
+      await t.runAsync(pumpEventQueue);
+      await t.pumpAndSettle();
+      expect((await db.collection('photos').get()).docs, hasLength(1));
+    });
   });
 
   testWidgets('truck completion screen carries a strip for that truck', (
     t,
   ) async {
-    _tall(t);
     _tall(t);
     final db = FakeFirebaseFirestore();
     await seedUsers(db);
