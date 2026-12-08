@@ -214,10 +214,13 @@ final farmersProvider = _operational<List<Farmer>>(
 );
 final buyersProvider = _operational<List<Buyer>>(const [], (r) => r.buyers());
 
-/// Ids of the person buyers: their sales move no boxes.
-final personBuyerIdsProvider = Provider<Set<String>>(
-  (ref) => personBuyerIdsOf(ref.watch(buyersProvider).value ?? const []),
-);
+/// Ids of the person buyers: their sales move no boxes. Null while the
+/// buyers load: until then a person's sale cannot be told from a factory's,
+/// so box balances must wait.
+final personBuyerIdsProvider = Provider<Set<String>?>((ref) {
+  final buyers = ref.watch(buyersProvider);
+  return buyers.hasValue ? personBuyerIdsOf(buyers.requireValue) : null;
+});
 final numberOwnersProvider = _operational<Map<int, String>>(
   const {},
   (r) => r.numberOwners(),

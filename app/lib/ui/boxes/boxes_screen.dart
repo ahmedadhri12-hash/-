@@ -96,10 +96,10 @@ class BoxesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final movements = ref.watch(movementsProvider).value ?? const <Movement>[];
     final names = buyerNames(ref.watch(buyersProvider).value ?? const []);
-    final balances = boxBalancesByFactory(
-      movements,
-      personBuyerIds: ref.watch(personBuyerIdsProvider),
-    );
+    final personIds = ref.watch(personBuyerIdsProvider);
+    final balances = personIds == null
+        ? const <String, FactoryBoxBalance>{}
+        : boxBalancesByFactory(movements, personBuyerIds: personIds);
     final owners = balances.keys.toList()
       ..sort((a, b) => (names[a] ?? '').compareTo(names[b] ?? ''));
     return Scaffold(
@@ -110,7 +110,9 @@ class BoxesScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text(S.boxMovementsTitle),
       ),
-      body: owners.isEmpty
+      body: personIds == null
+          ? const Center(child: CircularProgressIndicator())
+          : owners.isEmpty
           ? const Center(child: Text(S.noFactoryBoxes))
           : ListView(
               padding: const EdgeInsets.only(bottom: 88),

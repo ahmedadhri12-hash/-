@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:date_agency/app.dart';
+import 'package:date_agency/data/providers.dart';
 import 'package:date_agency/domain/models.dart';
 import 'package:date_agency/strings.dart';
 import 'package:date_agency/ui/movements/box_movement_form_screen.dart';
@@ -363,5 +366,52 @@ void main() {
     await tester.tap(find.text(S.kindFactoryBoxesIn));
     await tester.pumpAndSettle();
     expect(_location(c), '/boxes/new');
+  });
+
+  // Until the buyers load, a person's sale cannot be told from a factory's:
+  // box balances wait instead of booking it as a box movement.
+  testWidgets('box balances wait for the buyers to load', (tester) async {
+    final db = await _scenario();
+    final repo = repoFor(db);
+    final person = await repo.addBuyer(
+      const Buyer(id: '', type: BuyerType.person, name: 'سالم التاجر'),
+    );
+    await repo.addMovement(
+      Movement(
+        id: '',
+        kind: MovementKind.shipment,
+        date: _now,
+        seasonId: 's1',
+        buyerId: person,
+        boxCount: 30,
+        tareGrams: 1000,
+        grossGrams: 500000,
+        createdBy: 'owner1',
+      ),
+    );
+    final buyers = StreamController<List<Buyer>>();
+    addTearDown(buyers.close);
+    final c = await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/boxes',
+      overrides: [buyersProvider.overrideWith((ref) => buyers.stream)],
+      settle: false,
+    );
+    expect(c.read(personBuyerIdsProvider), isNull);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('سالم التاجر'), findsNothing);
+    expect(find.text('-30'), findsNothing);
+
+    buyers.add(
+      (await db.collection('buyers').get()).docs
+          .map((d) => Buyer.fromMap({...d.data(), 'id': d.id}))
+          .toList(),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(c.read(personBuyerIdsProvider), {person});
+    expect(find.text('معمل الواحة'), findsOneWidget);
+    expect(find.text('سالم التاجر'), findsNothing);
   });
 }

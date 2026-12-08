@@ -268,8 +268,9 @@ class AuthService {
       } catch (e) {
         // Offline (timeout): the opening write is still queued and would
         // reach the server later, leaving the signup window open. Queue the
-        // closing write behind it; the queue keeps their order.
-        failure = e;
+        // closing write behind it; the queue keeps their order. The account
+        // is not created, now or later: the owner must retry online.
+        failure = e is TimeoutException ? const AuthFailure(S.needInternet) : e;
       }
       if (failure == null) {
         try {

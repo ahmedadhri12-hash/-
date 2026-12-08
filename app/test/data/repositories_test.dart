@@ -383,8 +383,9 @@ void main() {
     /// [hook] runs for each commit (1-based call number); it decides whether
     /// the batch commits or is rejected.
     AgencyRepository repoWith(
-      Future<void> Function(int call, WriteBatch b) hook,
-    ) {
+      Future<void> Function(int call, WriteBatch b) hook, {
+      Future<void>? serverReachable,
+    }) {
       calls = 0;
       errors = [];
       final r = AgencyRepository(
@@ -392,6 +393,12 @@ void main() {
         'u1',
         seasonId: 's1',
         commitBatch: (b) => hook(++calls, b),
+        readServer: serverReachable == null
+            ? null
+            : (col, id) async {
+                await serverReachable;
+                return (await db.doc('$col/$id').get()).data();
+              },
       );
       r.writeErrors.listen(errors.add);
       return r;
@@ -572,5 +579,61 @@ void main() {
         expect((await doc('history/farmers_f1_5'))!['data']['name'], 'A');
       },
     );
+
+    // A rejected edit still re-reading the server when the user edits the
+    // same doc again: the new edit (built on the cache, which no longer holds
+    // the rejected one) must carry it, or it would be dropped silently.
+    test('an edit made while a rejected one re-reads carries it', () async {
+      await seedFarmer();
+      final server = Completer<void>();
+      final r = repoWith((call, b) async {
+        if (call == 1) {
+          await otherPhone('farmers/f1', {'phone': '999'});
+          throw denied;
+        }
+        await b.commit();
+      }, serverReachable: server.future);
+      await r.updateFarmer('f1', name: 'A');
+      await pumpEventQueue(); // A rejected, waiting on the server read
+      await r.updateFarmer('f1', phone: 'P');
+      await pumpEventQueue();
+      server.complete();
+      await pumpEventQueue();
+      expect(calls, 2);
+      expect(errors, isEmpty);
+      final f = await doc('farmers/f1');
+      expect(f!['name'], 'A');
+      expect(f['phone'], 'P');
+      expect(f['version'], 3);
+    });
+
+    // Two number changes (7 then 8) and a conflict: only the newest guard
+    // doc is written, or the stale one (7) fails the rules on every retry.
+    test('a retry replays only the newest extra write per key', () async {
+      await seedFarmer();
+      final gate1 = Completer<void>();
+      final r = repoWith((call, b) async {
+        if (call == 1) {
+          await gate1.future;
+          throw denied;
+        }
+        if (call == 2) {
+          await otherPhone('farmers/f1', {'phone': '999'});
+          throw denied;
+        }
+        await b.commit();
+      });
+      await r.changeFarmerNumber('f1', 7);
+      await pumpEventQueue();
+      await r.changeFarmerNumber('f1', 8);
+      await pumpEventQueue();
+      gate1.complete();
+      await pumpEventQueue();
+      expect(calls, 3);
+      expect(errors, isEmpty);
+      expect((await doc('farmers/f1'))!['number'], 8);
+      expect((await doc('farmerNumbers/8'))!['farmerId'], 'f1');
+      expect(await doc('farmerNumbers/7'), isNull);
+    });
   });
 }

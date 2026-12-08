@@ -62,7 +62,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final season = ref.watch(activeSeasonProvider).value;
     final range = _range(DateTime.now(), season);
 
-    // Boxes and dates need movements only (no prices, no money).
+    // Boxes and dates need movements only (no prices, no money). Box
+    // balances wait for the buyers (person sales move no boxes).
+    final personIds = ref.watch(personBuyerIdsProvider);
     final summary = summarize(
       movements: movements,
       prices: const {},
@@ -70,7 +72,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       payments: const [],
       expenses: const [],
       range: range,
-      personBuyerIds: ref.watch(personBuyerIdsProvider),
+      personBuyerIds: personIds ?? const {},
     );
     final upTo = movements.where((m) => !m.date.isAfter(range.to)).toList();
 
@@ -111,7 +113,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             selected: _period,
             onSelected: (p) => setState(() => _period = p),
           ),
-          _boxesCard(summary, names),
+          if (personIds == null)
+            const Card(
+              key: Key('boxesLoading'),
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
+          else
+            _boxesCard(summary, names),
           _datesCard(summary, upTo),
           if (isOwner) OwnerSections(range: range, movements: movements),
           _buttons(context, isOwner),
@@ -387,7 +398,9 @@ class OwnerSections extends ConsumerWidget {
     final salesA = ref.watch(shipmentPricesProvider);
     final paymentsA = ref.watch(paymentsProvider);
     final expensesA = ref.watch(expensesProvider);
-    if (!pricesA.hasValue ||
+    final personIds = ref.watch(personBuyerIdsProvider);
+    if (personIds == null ||
+        !pricesA.hasValue ||
         !salesA.hasValue ||
         !paymentsA.hasValue ||
         !expensesA.hasValue) {
@@ -405,7 +418,7 @@ class OwnerSections extends ConsumerWidget {
       payments: paymentsA.requireValue,
       expenses: expensesA.requireValue,
       range: range,
-      personBuyerIds: ref.watch(personBuyerIdsProvider),
+      personBuyerIds: personIds,
     );
 
     final overdueDays =

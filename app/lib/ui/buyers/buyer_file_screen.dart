@@ -86,7 +86,6 @@ class BuyerFileScreen extends ConsumerWidget {
           if (isOwner)
             ExcelExportButton(
               sources: buyerExportSources,
-
               onPressed: () => exportBuyerExcel(context, ref, buyer),
             ),
           if (isOwner)

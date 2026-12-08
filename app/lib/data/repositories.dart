@@ -60,12 +60,25 @@ typedef _Changes = _Json Function(_Json current);
 
 /// An edit of one doc not yet confirmed by the server.
 class _PendingAmend {
-  _PendingAmend(this.changesFor, {this.replace = false, this.extras});
+  _PendingAmend(
+    this.changesFor, {
+    this.replace = false,
+    this.extras,
+    this.extrasKey,
+  });
   final _Changes changesFor;
   final bool replace;
 
   /// Other writes of the same batch (e.g. a guard doc), replayed on retry.
   final void Function(WriteBatch b)? extras;
+
+  /// Replays keep only the newest [extras] per key (e.g. one number guard:
+  /// a stale one would fail the rules).
+  final String? extrasKey;
+
+  /// Rejected by the server and not yet re-applied: the next edit of the
+  /// same doc carries it.
+  bool rejected = false;
 }
 
 class AgencyRepository {
@@ -73,15 +86,19 @@ class AgencyRepository {
   final String uid;
   final String seasonId;
 
-  /// [commitBatch] replaces `WriteBatch.commit` (tests inject failures).
+  /// [commitBatch] replaces `WriteBatch.commit` and [readServer] the
+  /// server read of a doc after a rejection (tests inject failures/delays).
   AgencyRepository(
     this.db,
     this.uid, {
     required this.seasonId,
     Future<void> Function(WriteBatch b)? commitBatch,
+    this.readServer,
   }) : _commitBatch = commitBatch ?? ((b) => b.commit());
 
   final Future<void> Function(WriteBatch b) _commitBatch;
+  final Future<Map<String, dynamic>?> Function(String collection, String id)?
+  readServer;
 
   /// How many times an edit rejected because another phone edited the same
   /// doc first is re-applied on top of the server's version.
@@ -427,12 +444,14 @@ class AgencyRepository {
     _Json changes, {
     bool replace = false,
     void Function(WriteBatch b)? extras,
+    String? extrasKey,
   }) => _amendWith(
     collection,
     id,
     (_) => changes,
     replace: replace,
     extras: extras,
+    extrasKey: extrasKey,
   );
 
   /// Like [_amend], with changes computed from the doc they apply to.
@@ -449,13 +468,23 @@ class AgencyRepository {
     _Changes changesFor, {
     bool replace = false,
     void Function(WriteBatch b)? extras,
+    String? extrasKey,
   }) async {
     final current = await _current(collection, id);
-    final amend = _PendingAmend(changesFor, replace: replace, extras: extras);
-    _pending.putIfAbsent('$collection/$id', () => []).add(amend);
+    final amend = _PendingAmend(
+      changesFor,
+      replace: replace,
+      extras: extras,
+      extrasKey: extrasKey,
+    );
+    final list = _pending.putIfAbsent('$collection/$id', () => []);
+    // A rejected edit still being retried is no longer in the cache this
+    // edit was built on: carry it, so it is not lost when this one wins.
+    final amends = [...list.where((a) => a.rejected), amend];
+    list.add(amend);
     final b = db.batch();
-    extras?.call(b);
-    _writeAmend(b, collection, id, current, [amend]);
+    _replayExtras(b, amends);
+    _writeAmend(b, collection, id, current, amends);
     unawaited(
       _settle(collection, id, amend, _versionOf(current), _commitBatch(b)),
     );
@@ -473,7 +502,21 @@ class AgencyRepository {
   bool _isNewest(String path, _PendingAmend amend) =>
       _pending[path]?.lastOrNull == amend;
 
+  /// Writes the [extras] of [amends], only the newest one per key.
+  static void _replayExtras(WriteBatch b, List<_PendingAmend> amends) {
+    final byKey = <Object, void Function(WriteBatch)>{};
+    for (final a in amends) {
+      final e = a.extras;
+      if (e != null) byKey[a.extrasKey ?? a] = e;
+    }
+    for (final e in byKey.values) {
+      e(b);
+    }
+  }
+
   Future<_Json?> _serverDoc(String collection, String id) async {
+    final read = readServer;
+    if (read != null) return read(collection, id);
     final s = await _col(collection)
         .doc(id)
         .get(const GetOptions(source: Source.server))
@@ -502,6 +545,7 @@ class AgencyRepository {
     }
     for (var i = 0; error != null && i < maxConflictRetries; i++) {
       if (_disposed || !_isRejection(error)) break;
+      amend.rejected = true;
       if (!_isNewest(path, amend)) return;
       final _Json? server;
       try {
@@ -515,9 +559,7 @@ class AgencyRepository {
       if (server == null || _versionOf(server) <= base) break;
       final amends = [...list];
       final b = db.batch();
-      for (final a in amends) {
-        a.extras?.call(b);
-      }
+      _replayExtras(b, amends);
       _writeAmend(b, collection, id, server, amends);
       base = _versionOf(server);
       try {
@@ -568,6 +610,7 @@ class AgencyRepository {
       Paths.farmers,
       farmerId,
       {'number': newNumber},
+      extrasKey: 'farmerNumber',
       extras: (b) => b.set(_col(Paths.farmerNumbers).doc('$newNumber'), {
         'farmerId': farmerId,
         'createdBy': uid,

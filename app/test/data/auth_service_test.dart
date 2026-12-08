@@ -245,7 +245,8 @@ void main() {
           isA<AuthFailure>().having(
             (f) => f.message,
             'message',
-            S.queuedUntilOnline,
+            // Nothing was created and nothing will be later: say so.
+            S.needInternet,
           ),
         ),
       );

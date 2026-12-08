@@ -77,7 +77,6 @@ class FarmerFileScreen extends ConsumerWidget {
           if (isOwner)
             ExcelExportButton(
               sources: farmerExportSources,
-
               onPressed: () => exportFarmerExcel(context, ref, farmer),
             ),
           if (isOwner)
