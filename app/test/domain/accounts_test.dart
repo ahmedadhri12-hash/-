@@ -246,9 +246,16 @@ void main() {
       final now = DateTime(2026, 12, 7, 15); // Monday
       expect(DateRange.today(now: now).contains(DateTime(2026, 12, 7, 0)), isTrue);
       expect(DateRange.today(now: now).contains(DateTime(2026, 12, 8)), isFalse);
+      // The Tunisian week starts on Monday and ends on Sunday.
       final w = DateRange.thisWeek(now: now);
-      expect(w.contains(DateTime(2026, 12, 5)), isTrue); // Saturday start
-      expect(w.contains(DateTime(2026, 12, 4)), isFalse);
+      expect(w.contains(DateTime(2026, 12, 7)), isTrue); // Monday start
+      expect(w.contains(DateTime(2026, 12, 6, 23)), isFalse); // Sunday before
+      expect(w.contains(DateTime(2026, 12, 13, 23)), isTrue); // Sunday end
+      expect(w.contains(DateTime(2026, 12, 14)), isFalse);
+      // A Sunday belongs to the week that started the Monday before.
+      final sun = DateRange.thisWeek(now: DateTime(2026, 12, 13, 9));
+      expect(sun.contains(DateTime(2026, 12, 7)), isTrue);
+      expect(sun.contains(DateTime(2026, 12, 14)), isFalse);
       expect(DateRange.thisMonth(now: now).contains(DateTime(2026, 12, 1)), isTrue);
       expect(DateRange.thisMonth(now: now).contains(DateTime(2026, 11, 30)), isFalse);
     });

@@ -257,6 +257,8 @@ void main() {
     await tester.tap(find.textContaining(_plate));
     await tester.pumpAndSettle();
     expect(find.text(S.completeTruck), findsOneWidget);
+    // No saved sale yet: no "after labour" figure.
+    expect(find.text(S.afterLabour), findsNothing);
     await _completeTwoLines(tester);
     expect(find.textContaining('-150 كغ'), findsOneWidget);
     await tester.tap(find.text(S.save));
@@ -299,6 +301,7 @@ void main() {
       ),
     );
     await pumpAt(tester, s.db, uid: 'owner1', location: '/truck/$id/complete');
+    expect(find.text(S.afterLabour), findsOneWidget);
     await _type(tester, 'linePrice0', '2.5');
     await tester.tap(find.text(S.save));
     await tester.pumpAndSettle();

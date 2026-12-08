@@ -75,10 +75,26 @@ Future<ProviderContainer> _pumpApp(
 MockFirebaseAuth _signedInAs(String uid) =>
     MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: uid));
 
-String _location(ProviderContainer c) =>
-    c.read(routerProvider).routeInformationProvider.value.uri.path;
+/// The top route, including pushed ones.
+String _location(ProviderContainer c) => c
+    .read(routerProvider)
+    .routerDelegate
+    .currentConfiguration
+    .last
+    .matchedLocation;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // Tall enough for the whole home dashboard (it is a lazy list).
+  setUp(() {
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    view.physicalSize = const Size(800, 2800);
+    view.devicePixelRatio = 1;
+    addTearDown(view.resetPhysicalSize);
+    addTearDown(view.resetDevicePixelRatio);
+  });
+
   group('redirectFor', () {
     const worker = Session(
       SessionStatus.ready,
@@ -166,7 +182,7 @@ void main() {
 
     expect(c.read(isOwnerProvider), isFalse);
     expect(_location(c), '/');
-    expect(find.text(S.roleWorker), findsOneWidget);
+    expect(find.text(S.homeBoxes), findsOneWidget);
     expect(find.text(S.moneySection), findsNothing);
 
     c.read(routerProvider).go('/money/payments');
@@ -182,10 +198,10 @@ void main() {
     final c = await _pumpApp(tester, db, _signedInAs('owner1'));
 
     expect(c.read(isOwnerProvider), isTrue);
-    expect(find.text(S.roleOwner), findsOneWidget);
+    expect(find.text(S.homeNewExpense), findsOneWidget);
     expect(find.text(S.moneySection), findsOneWidget);
 
-    await tester.tap(find.text(S.moneySection));
+    await tester.tap(find.text(S.expensesTitle));
     await tester.pumpAndSettle();
     expect(_location(c), '/money/expenses');
   });

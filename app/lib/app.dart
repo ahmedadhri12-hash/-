@@ -9,12 +9,15 @@ import 'strings.dart';
 import 'theme.dart';
 import 'ui/auth/login_screen.dart';
 import 'ui/auth/owner_setup_screen.dart';
+import 'ui/boxes/boxes_screen.dart';
 import 'ui/buyers/buyer_file_screen.dart';
 import 'ui/buyers/buyer_form_screen.dart';
 import 'ui/buyers/buyers_list_screen.dart';
 import 'ui/farmers/farmer_file_screen.dart';
 import 'ui/farmers/farmer_form_screen.dart';
 import 'ui/farmers/farmers_list_screen.dart';
+import 'ui/home/home_screen.dart';
+import 'ui/home/home_shell.dart';
 import 'ui/money/expense_form_screen.dart';
 import 'ui/money/expenses_screen.dart';
 import 'ui/money/money_history_screen.dart';
@@ -25,8 +28,8 @@ import 'ui/movements/movement_history_screen.dart';
 import 'ui/movements/pending_lists_screen.dart';
 import 'ui/movements/truck_completion_screen.dart';
 import 'ui/movements/truck_form_screen.dart';
-import 'ui/placeholders.dart';
 import 'ui/settings/settings_screen.dart';
+import 'ui/splash_screen.dart';
 
 /// Root widget. Takes a [GoRouter] so it is testable without Firebase.
 class DateAgencyApp extends StatelessWidget {
@@ -150,7 +153,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/setup', builder: (_, _) => const OwnerSetupScreen()),
-      GoRoute(path: '/', builder: (_, _) => const HomePlaceholder()),
+      // The four main tabs share a bottom navigation bar; their detail and
+      // form screens are pushed above it.
+      ShellRoute(
+        builder: (_, state, child) =>
+            HomeShell(location: state.uri.path, child: child),
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
+          GoRoute(
+            path: '/farmers',
+            builder: (_, _) => const FarmersListScreen(),
+          ),
+          GoRoute(path: '/buyers', builder: (_, _) => const BuyersListScreen()),
+          GoRoute(path: '/boxes', builder: (_, _) => const BoxesScreen()),
+        ],
+      ),
       GoRoute(
         path: '/money/payments/new',
         builder: (_, st) => PaymentFormScreen(
@@ -178,7 +195,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           docId: st.pathParameters['id']!,
         ),
       ),
-      GoRoute(path: '/farmers', builder: (_, _) => const FarmersListScreen()),
       GoRoute(
         path: '/farmers/new',
         builder: (_, _) => const FarmerFormScreen(),
@@ -192,7 +208,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, st) =>
             FarmerFileScreen(farmerId: st.pathParameters['id']!),
       ),
-      GoRoute(path: '/buyers', builder: (_, _) => const BuyersListScreen()),
       GoRoute(path: '/buyers/new', builder: (_, _) => const BuyerFormScreen()),
       GoRoute(
         path: '/buyers/:id/edit',

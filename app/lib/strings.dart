@@ -31,9 +31,7 @@ class S {
   static const createOwner = 'ابدأ';
   static String seasonName(int year) => 'موسم $year';
 
-  // Home / roles (placeholders until the real screens land)
-  static const roleOwner = 'المالك';
-  static const roleWorker = 'عامل';
+  // Home
   static const moneySection = 'الفلوس';
   static const paymentsTitle = 'الدفوعات';
   static const settingsTitle = 'الإعدادات';
@@ -179,4 +177,40 @@ class S {
   static const noExpenses = 'ما فما حتى مصروف';
   static const expensesTotal = 'جملة المصاريف';
   static const afterLabour = 'بعد اليد العاملة';
+
+  // Home dashboard
+  static const periodToday = 'اليوم';
+  static const periodWeek = 'الجمعة';
+  static const periodMonth = 'الشهر';
+  static const periodSeason = 'الموسم';
+  static const emptyInAgency = 'فارغين في الوكالة';
+  static const withFarmers = 'عند الفلاحة';
+  static const owedToFactories = 'دين عليّ للمعامل';
+  static const fullInAgency = 'معبيين في الوكالة';
+  static const datesCardTitle = 'التمر';
+  static const datesIn = 'دخل';
+  static const datesOut = 'خرج';
+  static const datesLeft = 'باقي';
+  static const received = 'وصلني';
+  static const factoriesOweMe = 'نسال المعامل';
+  static const paidOut = 'عطيت';
+  static const farmersOweMe = 'الفلاحة يسالوني';
+  static const approxProfit = 'الربح التقريبي';
+  static String unpricedDeliveries(int n) => '$n مخاطر بلا سوم';
+  static String trucksWithoutSale(int n) => '$n كاميونات بلا سوم';
+  static const alertsTitle = 'تنبيه';
+  static String overdueFarmers(int count, int days) =>
+      '$count فلاحة عندهم صناديق من أكثر من $days أيام';
+  static String pendingDeliveriesAlert(int n) => '$n مخاطر تستنّى السوم';
+  static String pendingTrucksAlert(int n) => '$n كاميونات تستنّى وزن المعمل';
+  static const homeNewDelivery = '+ مخطر جديد';
+  static const homeNewTruck = '+ كاميون';
+  static const homeNewExpense = '+ مصروف';
+  static const homePayment = '+ خلاص';
+  static const homeDeliveryShort = '+ مخطر';
+  static const homeBoxes = '+ صناديق';
+  static const navHome = 'الرئيسية';
+  static const pickPaymentKind = 'شكون خلّص؟';
+  static const pickBoxKind = 'شنوّة الحركة؟';
+  static const noFactoryBoxes = 'ما فما حتى صناديق';
 }

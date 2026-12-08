@@ -21,11 +21,11 @@ class DateRange {
     return DateRange(from: start, to: DateTime(n.year, n.month, n.day, 23, 59, 59, 999));
   }
 
-  /// Week starting Saturday (Tunisian week), ending the following Friday.
+  /// Week starting Monday (Tunisian week), ending the following Sunday.
   factory DateRange.thisWeek({DateTime? now}) {
     final n = now ?? DateTime.now();
     final day = DateTime(n.year, n.month, n.day);
-    final back = (day.weekday - DateTime.saturday + 7) % 7;
+    final back = day.weekday - DateTime.monday;
     final start = day.subtract(Duration(days: back));
     final end = DateTime(start.year, start.month, start.day + 6, 23, 59, 59, 999);
     return DateRange(from: start, to: end);

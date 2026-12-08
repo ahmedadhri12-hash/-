@@ -203,17 +203,20 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
                       label: S.agencyNet,
                       value: agencyNet == null ? '—' : formatKg(agencyNet),
                     ),
-                    // Saved sale minus the expenses linked to this truck.
-                    LabelValueRow(
-                      label: S.afterLabour,
-                      value: formatMoney(
-                        truckNetAfterLabourMillimes(
-                          truck.id,
-                          pricesA.requireValue,
-                          expensesA.requireValue,
+                    // Saved sale minus the expenses linked to this truck; only
+                    // once a sale is saved (same rule as the buyer file).
+                    if (pricesA.requireValue[truck.id]?.saleLines.isNotEmpty ??
+                        false)
+                      LabelValueRow(
+                        label: S.afterLabour,
+                        value: formatMoney(
+                          truckNetAfterLabourMillimes(
+                            truck.id,
+                            pricesA.requireValue,
+                            expensesA.requireValue,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

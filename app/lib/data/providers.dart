@@ -149,6 +149,29 @@ final seasonGuardProvider = FutureProvider<void>((ref) async {
   } catch (_) {}
 });
 
+/// The active season doc (null while unknown or missing). Readable by any
+/// signed-in user.
+final activeSeasonProvider = StreamProvider<Season?>((ref) {
+  final id = ref.watch(
+    sessionProvider.select((s) => s.settings?.activeSeasonId ?? ''),
+  );
+  if (id.isEmpty) return Stream.value(null);
+  return ref
+      .watch(firestoreProvider)
+      .doc('${Paths.seasons}/$id')
+      .snapshots()
+      .map((d) {
+        final data = d.data();
+        final start = data?['startDate'];
+        if (data == null || start is! Timestamp) return null;
+        return Season(
+          id: id,
+          name: (data['name'] as String?) ?? '',
+          startDate: start.toDate(),
+        );
+      });
+});
+
 /// Failures of write batches, for the app-level SnackBar.
 final writeErrorsProvider = StreamProvider<Object>(
   (ref) => ref.watch(repoProvider)?.writeErrors ?? const Stream.empty(),
