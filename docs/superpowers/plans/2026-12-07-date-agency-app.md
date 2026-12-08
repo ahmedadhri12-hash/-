@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Android only; distributed as an APK (no Play Store). `minSdk 23`.
+- Android only; distributed as an APK (no Play Store). `minSdk 24` (Android 7.0+; Flutter 3.50 minimum — its build migrates lower values up).
 - Firebase **Spark** plan: no Cloud Functions, no Cloud Storage, no SMS, no push. Everything enforced in Security Rules.
 - UI entirely Arabic, `TextDirection.rtl`, locale `ar_TN`, font Cairo (bundled asset, also used in PDFs).
 - Owner's vocabulary, verbatim: قائم، صافي، مخطر (pl. مخاطر)، سوم، صندوق، فيشة، نومرو، وزن المعمل، نسال المعامل، الفلاحة يسالوني، يسالني.
