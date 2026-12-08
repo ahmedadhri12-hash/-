@@ -37,34 +37,20 @@ class Farmer {
   final int number;
   final String name;
   final String phone;
-  const Farmer({
-    required this.id,
-    required this.number,
-    required this.name,
-    this.phone = '',
-  });
+  const Farmer({required this.id, required this.number, required this.name, this.phone = ''});
 
   factory Farmer.fromMap(Map<String, dynamic> m) => Farmer(
-    id: m['id'] as String,
-    number: m['number'] as int,
-    name: m['name'] as String,
-    phone: (m['phone'] as String?) ?? '',
-  );
+        id: m['id'] as String,
+        number: m['number'] as int,
+        name: m['name'] as String,
+        phone: (m['phone'] as String?) ?? '',
+      );
 
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'number': number,
-    'name': name,
-    'phone': phone,
-  };
+  Map<String, dynamic> toMap() => {'id': id, 'number': number, 'name': name, 'phone': phone};
 
   @override
   bool operator ==(Object other) =>
-      other is Farmer &&
-      other.id == id &&
-      other.number == number &&
-      other.name == name &&
-      other.phone == phone;
+      other is Farmer && other.id == id && other.number == number && other.name == name && other.phone == phone;
   @override
   int get hashCode => Object.hash(id, number, name, phone);
 }
@@ -84,20 +70,15 @@ class Buyer {
   });
 
   factory Buyer.fromMap(Map<String, dynamic> m) => Buyer(
-    id: m['id'] as String,
-    type: _enumByName(BuyerType.values, m['type']),
-    name: m['name'] as String,
-    phone: (m['phone'] as String?) ?? '',
-    address: (m['address'] as String?) ?? '',
-  );
+        id: m['id'] as String,
+        type: _enumByName(BuyerType.values, m['type']),
+        name: m['name'] as String,
+        phone: (m['phone'] as String?) ?? '',
+        address: (m['address'] as String?) ?? '',
+      );
 
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'type': type.name,
-    'name': name,
-    'phone': phone,
-    'address': address,
-  };
+  Map<String, dynamic> toMap() =>
+      {'id': id, 'type': type.name, 'name': name, 'phone': phone, 'address': address};
 
   @override
   bool operator ==(Object other) =>
@@ -115,30 +96,20 @@ class Truck {
   final String plate;
   final String driverName;
   final String driverPhone;
-  const Truck({
-    required this.plate,
-    this.driverName = '',
-    this.driverPhone = '',
-  });
+  const Truck({required this.plate, this.driverName = '', this.driverPhone = ''});
 
   factory Truck.fromMap(Map<String, dynamic> m) => Truck(
-    plate: m['plate'] as String,
-    driverName: (m['driverName'] as String?) ?? '',
-    driverPhone: (m['driverPhone'] as String?) ?? '',
-  );
+        plate: m['plate'] as String,
+        driverName: (m['driverName'] as String?) ?? '',
+        driverPhone: (m['driverPhone'] as String?) ?? '',
+      );
 
-  Map<String, dynamic> toMap() => {
-    'plate': plate,
-    'driverName': driverName,
-    'driverPhone': driverPhone,
-  };
+  Map<String, dynamic> toMap() =>
+      {'plate': plate, 'driverName': driverName, 'driverPhone': driverPhone};
 
   @override
   bool operator ==(Object other) =>
-      other is Truck &&
-      other.plate == plate &&
-      other.driverName == driverName &&
-      other.driverPhone == driverPhone;
+      other is Truck && other.plate == plate && other.driverName == driverName && other.driverPhone == driverPhone;
   @override
   int get hashCode => Object.hash(plate, driverName, driverPhone);
 }
@@ -150,20 +121,15 @@ class VarietyLine {
   const VarietyLine({required this.variety, required this.agencyNetGrams});
 
   factory VarietyLine.fromMap(Map<String, dynamic> m) => VarietyLine(
-    variety: m['variety'] as String,
-    agencyNetGrams: m['agencyNetGrams'] as int,
-  );
+        variety: m['variety'] as String,
+        agencyNetGrams: m['agencyNetGrams'] as int,
+      );
 
-  Map<String, dynamic> toMap() => {
-    'variety': variety,
-    'agencyNetGrams': agencyNetGrams,
-  };
+  Map<String, dynamic> toMap() => {'variety': variety, 'agencyNetGrams': agencyNetGrams};
 
   @override
   bool operator ==(Object other) =>
-      other is VarietyLine &&
-      other.variety == variety &&
-      other.agencyNetGrams == agencyNetGrams;
+      other is VarietyLine && other.variety == variety && other.agencyNetGrams == agencyNetGrams;
   @override
   int get hashCode => Object.hash(variety, agencyNetGrams);
 }
@@ -229,47 +195,47 @@ class Movement {
   }
 
   factory Movement.fromMap(Map<String, dynamic> m) => Movement(
-    id: m['id'] as String,
-    kind: _enumByName(MovementKind.values, m['kind']),
-    date: m['date'] as DateTime,
-    seasonId: m['seasonId'] as String,
-    farmerId: m['farmerId'] as String?,
-    buyerId: m['buyerId'] as String?,
-    boxCount: m['boxCount'] as int,
-    tareGrams: m['tareGrams'] as int?,
-    grossGrams: m['grossGrams'] as int?,
-    variety: m['variety'] as String?,
-    truck: m['truck'] == null
-        ? null
-        : Truck.fromMap(Map<String, dynamic>.from(m['truck'] as Map)),
-    varietyLines: (m['varietyLines'] as List?)
-        ?.map((e) => VarietyLine.fromMap(Map<String, dynamic>.from(e as Map)))
-        .toList(),
-    note: (m['note'] as String?) ?? '',
-    status: (m['status'] as String?) ?? 'active',
-    createdBy: m['createdBy'] as String,
-    version: (m['version'] as int?) ?? 1,
-    createdAt: m['createdAt'] as DateTime?,
-  );
+        id: m['id'] as String,
+        kind: _enumByName(MovementKind.values, m['kind']),
+        date: m['date'] as DateTime,
+        seasonId: m['seasonId'] as String,
+        farmerId: m['farmerId'] as String?,
+        buyerId: m['buyerId'] as String?,
+        boxCount: m['boxCount'] as int,
+        tareGrams: m['tareGrams'] as int?,
+        grossGrams: m['grossGrams'] as int?,
+        variety: m['variety'] as String?,
+        truck: m['truck'] == null
+            ? null
+            : Truck.fromMap(Map<String, dynamic>.from(m['truck'] as Map)),
+        varietyLines: (m['varietyLines'] as List?)
+            ?.map((e) => VarietyLine.fromMap(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        note: (m['note'] as String?) ?? '',
+        status: (m['status'] as String?) ?? 'active',
+        createdBy: m['createdBy'] as String,
+        version: (m['version'] as int?) ?? 1,
+        createdAt: m['createdAt'] as DateTime?,
+      );
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'kind': kind.name,
-    'date': date,
-    'seasonId': seasonId,
-    'farmerId': farmerId,
-    'buyerId': buyerId,
-    'boxCount': boxCount,
-    'tareGrams': tareGrams,
-    'grossGrams': grossGrams,
-    'variety': variety,
-    'truck': truck?.toMap(),
-    'varietyLines': varietyLines?.map((e) => e.toMap()).toList(),
-    'note': note,
-    'status': status,
-    'createdBy': createdBy,
-    'version': version,
-  };
+        'id': id,
+        'kind': kind.name,
+        'date': date,
+        'seasonId': seasonId,
+        'farmerId': farmerId,
+        'buyerId': buyerId,
+        'boxCount': boxCount,
+        'tareGrams': tareGrams,
+        'grossGrams': grossGrams,
+        'variety': variety,
+        'truck': truck?.toMap(),
+        'varietyLines': varietyLines?.map((e) => e.toMap()).toList(),
+        'note': note,
+        'status': status,
+        'createdBy': createdBy,
+        'version': version,
+      };
 
   @override
   bool operator ==(Object other) =>
@@ -292,44 +258,24 @@ class Movement {
       other.version == version;
 
   @override
-  int get hashCode => Object.hash(
-    id,
-    kind,
-    date,
-    seasonId,
-    farmerId,
-    buyerId,
-    boxCount,
-    tareGrams,
-    grossGrams,
-    variety,
-    truck,
-    Object.hashAll(varietyLines ?? const []),
-    note,
-    status,
-    createdBy,
-    version,
-  );
+  int get hashCode => Object.hash(id, kind, date, seasonId, farmerId, buyerId, boxCount,
+      tareGrams, grossGrams, variety, truck, Object.hashAll(varietyLines ?? const []),
+      note, status, createdBy, version);
 }
 
 /// Owner-only price attached to a delivery (what the agency pays the farmer).
 class DeliveryPrice {
   final String movementId;
   final int buyPriceMillimesPerKg;
-  const DeliveryPrice({
-    required this.movementId,
-    required this.buyPriceMillimesPerKg,
-  });
+  const DeliveryPrice({required this.movementId, required this.buyPriceMillimesPerKg});
 
   factory DeliveryPrice.fromMap(Map<String, dynamic> m) => DeliveryPrice(
-    movementId: m['movementId'] as String,
-    buyPriceMillimesPerKg: m['buyPriceMillimesPerKg'] as int,
-  );
+        movementId: m['movementId'] as String,
+        buyPriceMillimesPerKg: m['buyPriceMillimesPerKg'] as int,
+      );
 
-  Map<String, dynamic> toMap() => {
-    'movementId': movementId,
-    'buyPriceMillimesPerKg': buyPriceMillimesPerKg,
-  };
+  Map<String, dynamic> toMap() =>
+      {'movementId': movementId, 'buyPriceMillimesPerKg': buyPriceMillimesPerKg};
 
   @override
   bool operator ==(Object other) =>
@@ -352,16 +298,16 @@ class SaleLine {
   });
 
   factory SaleLine.fromMap(Map<String, dynamic> m) => SaleLine(
-    variety: m['variety'] as String,
-    factoryGrams: m['factoryGrams'] as int,
-    priceMillimesPerKg: m['priceMillimesPerKg'] as int,
-  );
+        variety: m['variety'] as String,
+        factoryGrams: m['factoryGrams'] as int,
+        priceMillimesPerKg: m['priceMillimesPerKg'] as int,
+      );
 
   Map<String, dynamic> toMap() => {
-    'variety': variety,
-    'factoryGrams': factoryGrams,
-    'priceMillimesPerKg': priceMillimesPerKg,
-  };
+        'variety': variety,
+        'factoryGrams': factoryGrams,
+        'priceMillimesPerKg': priceMillimesPerKg,
+      };
 
   @override
   bool operator ==(Object other) =>
@@ -384,18 +330,18 @@ class ShipmentPrice {
   });
 
   factory ShipmentPrice.fromMap(Map<String, dynamic> m) => ShipmentPrice(
-    movementId: m['movementId'] as String,
-    factoryWeightGrams: m['factoryWeightGrams'] as int,
-    saleLines: ((m['saleLines'] as List?) ?? const [])
-        .map((e) => SaleLine.fromMap(Map<String, dynamic>.from(e as Map)))
-        .toList(),
-  );
+        movementId: m['movementId'] as String,
+        factoryWeightGrams: m['factoryWeightGrams'] as int,
+        saleLines: ((m['saleLines'] as List?) ?? const [])
+            .map((e) => SaleLine.fromMap(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
 
   Map<String, dynamic> toMap() => {
-    'movementId': movementId,
-    'factoryWeightGrams': factoryWeightGrams,
-    'saleLines': saleLines.map((e) => e.toMap()).toList(),
-  };
+        'movementId': movementId,
+        'factoryWeightGrams': factoryWeightGrams,
+        'saleLines': saleLines.map((e) => e.toMap()).toList(),
+      };
 
   @override
   bool operator ==(Object other) =>
@@ -431,26 +377,26 @@ class Payment {
   bool get isCancelled => status == 'cancelled';
 
   factory Payment.fromMap(Map<String, dynamic> m) => Payment(
-    id: m['id'] as String,
-    direction: _enumByName(PaymentDirection.values, m['direction']),
-    partyId: m['partyId'] as String,
-    amountMillimes: m['amountMillimes'] as int,
-    date: m['date'] as DateTime,
-    note: (m['note'] as String?) ?? '',
-    status: (m['status'] as String?) ?? 'active',
-    seasonId: m['seasonId'] as String,
-  );
+        id: m['id'] as String,
+        direction: _enumByName(PaymentDirection.values, m['direction']),
+        partyId: m['partyId'] as String,
+        amountMillimes: m['amountMillimes'] as int,
+        date: m['date'] as DateTime,
+        note: (m['note'] as String?) ?? '',
+        status: (m['status'] as String?) ?? 'active',
+        seasonId: m['seasonId'] as String,
+      );
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'direction': direction.name,
-    'partyId': partyId,
-    'amountMillimes': amountMillimes,
-    'date': date,
-    'note': note,
-    'status': status,
-    'seasonId': seasonId,
-  };
+        'id': id,
+        'direction': direction.name,
+        'partyId': partyId,
+        'amountMillimes': amountMillimes,
+        'date': date,
+        'note': note,
+        'status': status,
+        'seasonId': seasonId,
+      };
 
   @override
   bool operator ==(Object other) =>
@@ -464,16 +410,8 @@ class Payment {
       other.status == status &&
       other.seasonId == seasonId;
   @override
-  int get hashCode => Object.hash(
-    id,
-    direction,
-    partyId,
-    amountMillimes,
-    date,
-    note,
-    status,
-    seasonId,
-  );
+  int get hashCode =>
+      Object.hash(id, direction, partyId, amountMillimes, date, note, status, seasonId);
 }
 
 class Expense {
@@ -499,26 +437,26 @@ class Expense {
   bool get isCancelled => status == 'cancelled';
 
   factory Expense.fromMap(Map<String, dynamic> m) => Expense(
-    id: m['id'] as String,
-    category: m['category'] as String,
-    amountMillimes: m['amountMillimes'] as int,
-    date: m['date'] as DateTime,
-    note: (m['note'] as String?) ?? '',
-    truckMovementId: m['truckMovementId'] as String?,
-    status: (m['status'] as String?) ?? 'active',
-    seasonId: m['seasonId'] as String,
-  );
+        id: m['id'] as String,
+        category: m['category'] as String,
+        amountMillimes: m['amountMillimes'] as int,
+        date: m['date'] as DateTime,
+        note: (m['note'] as String?) ?? '',
+        truckMovementId: m['truckMovementId'] as String?,
+        status: (m['status'] as String?) ?? 'active',
+        seasonId: m['seasonId'] as String,
+      );
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'category': category,
-    'amountMillimes': amountMillimes,
-    'date': date,
-    'note': note,
-    'truckMovementId': truckMovementId,
-    'status': status,
-    'seasonId': seasonId,
-  };
+        'id': id,
+        'category': category,
+        'amountMillimes': amountMillimes,
+        'date': date,
+        'note': note,
+        'truckMovementId': truckMovementId,
+        'status': status,
+        'seasonId': seasonId,
+      };
 
   @override
   bool operator ==(Object other) =>
@@ -533,15 +471,7 @@ class Expense {
       other.seasonId == seasonId;
   @override
   int get hashCode => Object.hash(
-    id,
-    category,
-    amountMillimes,
-    date,
-    note,
-    truckMovementId,
-    status,
-    seasonId,
-  );
+      id, category, amountMillimes, date, note, truckMovementId, status, seasonId);
 }
 
 /// Photo metadata; the binary data is not part of the model.
@@ -568,26 +498,26 @@ class Photo {
   bool get isCancelled => status == 'cancelled';
 
   factory Photo.fromMap(Map<String, dynamic> m) => Photo(
-    id: m['id'] as String,
-    partyType: _enumByName(PhotoPartyType.values, m['partyType']),
-    partyId: m['partyId'] as String,
-    movementId: m['movementId'] as String?,
-    note: (m['note'] as String?) ?? '',
-    date: m['date'] as DateTime,
-    createdBy: m['createdBy'] as String,
-    status: (m['status'] as String?) ?? 'active',
-  );
+        id: m['id'] as String,
+        partyType: _enumByName(PhotoPartyType.values, m['partyType']),
+        partyId: m['partyId'] as String,
+        movementId: m['movementId'] as String?,
+        note: (m['note'] as String?) ?? '',
+        date: m['date'] as DateTime,
+        createdBy: m['createdBy'] as String,
+        status: (m['status'] as String?) ?? 'active',
+      );
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'partyType': partyType.name,
-    'partyId': partyId,
-    'movementId': movementId,
-    'note': note,
-    'date': date,
-    'createdBy': createdBy,
-    'status': status,
-  };
+        'id': id,
+        'partyType': partyType.name,
+        'partyId': partyId,
+        'movementId': movementId,
+        'note': note,
+        'date': date,
+        'createdBy': createdBy,
+        'status': status,
+      };
 
   @override
   bool operator ==(Object other) =>
@@ -601,16 +531,8 @@ class Photo {
       other.createdBy == createdBy &&
       other.status == status;
   @override
-  int get hashCode => Object.hash(
-    id,
-    partyType,
-    partyId,
-    movementId,
-    note,
-    date,
-    createdBy,
-    status,
-  );
+  int get hashCode =>
+      Object.hash(id, partyType, partyId, movementId, note, date, createdBy, status);
 }
 
 class Season {
@@ -620,23 +542,16 @@ class Season {
   const Season({required this.id, required this.name, required this.startDate});
 
   factory Season.fromMap(Map<String, dynamic> m) => Season(
-    id: m['id'] as String,
-    name: m['name'] as String,
-    startDate: m['startDate'] as DateTime,
-  );
+        id: m['id'] as String,
+        name: m['name'] as String,
+        startDate: m['startDate'] as DateTime,
+      );
 
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'name': name,
-    'startDate': startDate,
-  };
+  Map<String, dynamic> toMap() => {'id': id, 'name': name, 'startDate': startDate};
 
   @override
   bool operator ==(Object other) =>
-      other is Season &&
-      other.id == id &&
-      other.name == name &&
-      other.startDate == startDate;
+      other is Season && other.id == id && other.name == name && other.startDate == startDate;
   @override
   int get hashCode => Object.hash(id, name, startDate);
 }
@@ -656,20 +571,20 @@ class AppUser {
   });
 
   factory AppUser.fromMap(Map<String, dynamic> m) => AppUser(
-    uid: m['uid'] as String,
-    username: m['username'] as String,
-    displayName: (m['displayName'] as String?) ?? '',
-    role: _enumByName(Role.values, m['role']),
-    active: (m['active'] as bool?) ?? true,
-  );
+        uid: m['uid'] as String,
+        username: m['username'] as String,
+        displayName: (m['displayName'] as String?) ?? '',
+        role: _enumByName(Role.values, m['role']),
+        active: (m['active'] as bool?) ?? true,
+      );
 
   Map<String, dynamic> toMap() => {
-    'uid': uid,
-    'username': username,
-    'displayName': displayName,
-    'role': role.name,
-    'active': active,
-  };
+        'uid': uid,
+        'username': username,
+        'displayName': displayName,
+        'role': role.name,
+        'active': active,
+      };
 
   @override
   bool operator ==(Object other) =>

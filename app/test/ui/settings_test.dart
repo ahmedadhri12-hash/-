@@ -4,6 +4,7 @@ import 'package:date_agency/data/providers.dart';
 import 'package:date_agency/domain/models.dart';
 import 'package:date_agency/strings.dart';
 import 'package:date_agency/domain/units.dart';
+import 'package:date_agency/ui/export/export_actions.dart';
 import 'package:date_agency/ui/founder_credit.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,8 +15,8 @@ import 'ui_harness.dart';
 final _now = DateTime.now();
 final _lastMonth = _now.subtract(const Duration(days: 30));
 
-/// Season 2026 with a farmer owed 862.000 د (431 kg at 2.000 د/kg, nothing
-/// paid) from a delivery a month ago.
+/// Season 2026 with a farmer owed 862.000 د (451 kg gross, 10 boxes of 2 kg
+/// tare, 2.000 د/kg, nothing paid) from a delivery a month ago.
 Future<FakeFirebaseFirestore> _seeded() async {
   final db = FakeFirebaseFirestore();
   await seedUsers(db);
@@ -36,9 +37,9 @@ Future<FakeFirebaseFirestore> _seeded() async {
       seasonId: 's1',
       farmerId: farmer,
       buyerId: factory,
-      boxCount: 0,
-      tareGrams: 0,
-      grossGrams: 431000,
+      boxCount: 10,
+      tareGrams: 2000,
+      grossGrams: 451000,
       variety: 'دقلة نور',
       createdBy: 'owner1',
     ),
@@ -186,8 +187,8 @@ void main() {
       'startDate': Timestamp.fromDate(_now.subtract(const Duration(days: 10))),
     });
     await pumpAt(tester, db, uid: 'owner1', location: '/');
-    // s1 is active; its range stops 10 days ago, before nothing is lost from
-    // the delivery of 30 days ago.
+    // s1 is active and s2 starts 10 days ago: the range of s1 stops there, so
+    // the delivery of 30 days ago still counts.
     expect(_in('datesIn', formatKg(431000)), findsOneWidget);
     await db.doc('seasons/s2').update({
       'startDate': Timestamp.fromDate(_now.subtract(const Duration(days: 40))),
@@ -249,5 +250,115 @@ void main() {
     s = await settings();
     expect(s['expenseCategories'], contains('صيانة'));
     expect(s['hiddenExpenseCategories'], ['صيانة']);
+  });
+
+  testWidgets('a start date on or before the active season is rejected', (
+    tester,
+  ) async {
+    final db = await _seeded();
+    // The active season starts in the future, so today is too early.
+    await db.doc('seasons/s1').update({
+      'startDate': Timestamp.fromDate(_now.add(const Duration(days: 5))),
+    });
+    await pumpAt(tester, db, uid: 'owner1', location: '/settings');
+    await tester.tap(find.text(S.startNewSeason));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(S.save),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('seasonStartError')), findsOneWidget);
+    // Still on the dialog, nothing confirmed, nothing written.
+    expect(find.byKey(const Key('seasonName')), findsOneWidget);
+    expect(find.textContaining('الموسم الجديد يبدا'), findsNothing);
+    expect(
+      (await db.doc('settings/app').get()).data()!['activeSeasonId'],
+      's1',
+    );
+    expect((await db.collection('seasons').get()).docs, hasLength(1));
+  });
+
+  testWidgets('seasons starting on or before the active one are never next', (
+    tester,
+  ) async {
+    final db = await _seeded();
+    final c = await pumpAt(tester, db, uid: 'owner1', location: '/');
+    final start = DateTime(2020, 9, 1);
+    // Same start as the active season, and an earlier one.
+    await db.doc('seasons/same').set({
+      'name': 'نفس البداية',
+      'startDate': Timestamp.fromDate(start),
+    });
+    await db.doc('seasons/old').set({
+      'name': 'قبل',
+      'startDate': Timestamp.fromDate(DateTime(2019, 9, 1)),
+    });
+    await tester.pumpAndSettle();
+    expect(c.read(seasonsProvider).value, hasLength(3));
+    expect(c.read(nextSeasonProvider), isNull);
+    // A really later season is next.
+    await db.doc('seasons/later').set({
+      'name': 'بعد',
+      'startDate': Timestamp.fromDate(DateTime(2021, 9, 1)),
+    });
+    await tester.pumpAndSettle();
+    expect(c.read(nextSeasonProvider)?.id, 'later');
+  });
+
+  testWidgets('a hidden variety leaves the picker; old records keep it', (
+    tester,
+  ) async {
+    final db = await _seeded();
+    final repo = repoFor(db);
+    await repo.setVarietyHidden('كنتيشي', hidden: true);
+    await repo.setVarietyHidden('دقلة نور', hidden: true);
+    final id = (await db.collection('movements').get()).docs.single.id;
+
+    // New delivery: the hidden ones are not offered, the others are.
+    await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new');
+    await tester.tap(find.byKey(const Key('varietyPicker')));
+    await tester.pumpAndSettle();
+    expect(find.text('علّيق'), findsOneWidget);
+    expect(find.text('كنتيشي'), findsNothing);
+    expect(find.text('دقلة نور'), findsNothing);
+
+    // The existing delivery (دقلة نور, now hidden) still shows its name.
+    await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new?edit=$id');
+    expect(find.text('دقلة نور'), findsWidgets);
+  });
+
+  testWidgets('an old-season movement stays editable after the switch', (
+    tester,
+  ) async {
+    final db = await _seeded();
+    final c = await pumpAt(tester, db, uid: 'owner1', location: '/settings');
+    await _startSeason(tester, 'موسم 2027');
+    final id = (await db.collection('movements').get()).docs.single.id;
+    c.read(routerProvider).go('/delivery/new?edit=$id');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('gross')), '500');
+    await tester.pump();
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final m = (await db.doc('movements/$id').get()).data()!;
+    expect(m['grossGrams'], 500000);
+    expect(m['version'], 2);
+    expect(m['seasonId'], 's1', reason: 'it stays in its own season');
+    // Balances recompute: (500 kg - 10 x 2 kg) at 2.000 د/kg.
+    c.read(routerProvider).go('/');
+    await tester.pumpAndSettle();
+    expect(_in('moneyIOwe', '960.000 د'), findsOneWidget);
+  });
+
+  test('the receipt carries the custom agency name, else the default', () {
+    expect(
+      agencyNameOf(const AppSettings(agencyName: ' وكالة النخلة ')),
+      'وكالة النخلة',
+    );
+    expect(agencyNameOf(const AppSettings()), S.appTitle);
+    expect(agencyNameOf(null), S.appTitle);
   });
 }

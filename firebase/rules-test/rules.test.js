@@ -680,6 +680,62 @@ describe('settings/app', () => {
       amend(as(OWNER), 'settings', 'app', SETTINGS, { ownerUid: W1 }, OWNER),
     );
   });
+
+  // The app's start-new-season write: season v1 + history, settings v+1 with
+  // the new activeSeasonId + history, all in one batch.
+  const startSeason = (uid, { skipSettingsHistory = false } = {}) =>
+    createVersioned(
+      as(uid),
+      'seasons',
+      'sNew',
+      { name: 'موسم 2027', startDate: Timestamp.fromMillis(Date.UTC(2027, 8, 1)) },
+      uid,
+      {
+        override: { seasonId: 'sNew' },
+        extra: (b, db) => {
+          const full = { ...SETTINGS, activeSeasonId: 'sNew', version: 2 };
+          b.update(doc(db, 'settings/app'), full);
+          if (!skipSettingsHistory) {
+            b.set(doc(db, 'history/settings_app_2'), {
+              path: 'settings/app',
+              version: 2,
+              data: full,
+              by: uid,
+              at: serverTimestamp(),
+            });
+          }
+        },
+      },
+    );
+
+  test('owner starts a season in one batch (season + settings, both versioned)', async () => {
+    await assertSucceeds(startSeason(OWNER));
+  });
+
+  test('a worker cannot start a season', async () => {
+    await assertFails(startSeason(W1));
+  });
+
+  test('starting a season without the settings history is rejected', async () => {
+    await assertFails(startSeason(OWNER, { skipSettingsHistory: true }));
+  });
+
+  test('owner amend adding agencyName and hidden lists succeeds', async () => {
+    await assertSucceeds(
+      amend(
+        as(OWNER),
+        'settings',
+        'app',
+        SETTINGS,
+        {
+          agencyName: 'وكالة النخلة',
+          hiddenVarieties: ['علّيق'],
+          hiddenExpenseCategories: ['كراء'],
+        },
+        OWNER,
+      ),
+    );
+  });
 });
 
 // ------------------------------------------------------------------- users

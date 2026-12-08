@@ -85,7 +85,9 @@ class _SeasonSection extends ConsumerWidget {
     if (repo == null) return;
     final picked = await showDialog<(String, DateTime)>(
       context: context,
-      builder: (_) => const _NewSeasonDialog(),
+      builder: (_) => _NewSeasonDialog(
+        activeStart: ref.read(activeSeasonProvider).value?.startDate,
+      ),
     );
     if (picked == null || !context.mounted) return;
     final (name, startDate) = picked;
@@ -157,7 +159,11 @@ class _SeasonSection extends ConsumerWidget {
 }
 
 class _NewSeasonDialog extends StatefulWidget {
-  const _NewSeasonDialog();
+  const _NewSeasonDialog({this.activeStart});
+
+  /// Start of the active season: the new one must start after it, otherwise
+  /// the season ranges would overlap.
+  final DateTime? activeStart;
 
   @override
   State<_NewSeasonDialog> createState() => _NewSeasonDialogState();
@@ -174,9 +180,16 @@ class _NewSeasonDialogState extends State<_NewSeasonDialog> {
     super.dispose();
   }
 
+  bool get _tooEarly {
+    final a = widget.activeStart;
+    if (a == null) return false;
+    final day = DateTime(_start.year, _start.month, _start.day);
+    return !day.isAfter(DateTime(a.year, a.month, a.day));
+  }
+
   void _submit() {
     final name = _name.text.trim();
-    if (name.isEmpty) {
+    if (name.isEmpty || _tooEarly) {
       setState(() => _showError = true);
       return;
     }
@@ -207,6 +220,18 @@ class _NewSeasonDialogState extends State<_NewSeasonDialog> {
             value: _start,
             onChanged: (d) => setState(() => _start = d),
           ),
+          if (_showError && _tooEarly)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                S.seasonStartTooEarly(
+                  '${formatDayMonth(widget.activeStart!)}/'
+                  '${widget.activeStart!.year}',
+                ),
+                key: const Key('seasonStartError'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
         ],
       ),
     ),

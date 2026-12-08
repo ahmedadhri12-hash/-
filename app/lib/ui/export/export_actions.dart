@@ -19,8 +19,8 @@ void _fail(BuildContext context, Object e) {
 }
 
 /// The owner-set agency name, or the app's default.
-String _agencyName(WidgetRef ref) {
-  final name = ref.read(sessionProvider).settings?.agencyName ?? '';
+String agencyNameOf(AppSettings? settings) {
+  final name = settings?.agencyName.trim() ?? '';
   return name.isEmpty ? S.appTitle : name;
 }
 
@@ -76,7 +76,7 @@ Future<void> shareDeliveryReceipt(
       m: m,
       price: price,
       includeMoney: includeMoney,
-      agencyName: _agencyName(ref),
+      agencyName: agencyNameOf(ref.read(sessionProvider).settings),
       deliveryIndex: index < 0 ? null : index + 1,
     );
     await share(

@@ -43,14 +43,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   _Period _period = _Period.season;
   bool _showFactories = false;
 
-  DateRange _range(DateTime now, Season? season, Season? next) => switch (_period) {
+  DateRange _range(DateTime now, Season? season) => switch (_period) {
     _Period.today => DateRange.today(now: now),
     _Period.week => DateRange.thisWeek(now: now),
     _Period.month => DateRange.thisMonth(now: now),
     // Until the season doc is known, everything counts.
     _Period.season => DateRange.season(
       season ?? Season(id: '', name: '', startDate: DateTime(2000)),
-      next,
+      ref.watch(nextSeasonProvider),
     ),
   };
 
@@ -60,7 +60,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final movements = ref.watch(movementsProvider).value ?? const <Movement>[];
     final names = buyerNames(ref.watch(buyersProvider).value ?? const []);
     final season = ref.watch(activeSeasonProvider).value;
-    final range = _range(DateTime.now(), season, ref.watch(nextSeasonProvider));
+    final range = _range(DateTime.now(), season);
 
     // Boxes and dates need movements only (no prices, no money).
     final summary = summarize(

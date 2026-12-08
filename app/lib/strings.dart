@@ -43,6 +43,8 @@ class S {
   static const startNewSeason = 'ابدا موسم جديد';
   static const seasonNameLabel = 'اسم الموسم';
   static const seasonStartLabel = 'تاريخ البداية';
+  static String seasonStartTooEarly(String date) =>
+      'تاريخ البداية لازم يكون بعد بداية الموسم الحالي ($date)';
   static String startSeasonConfirm(String name, String date) =>
       'الموسم الجديد يبدا من $date ($name). الصناديق والديون تكمّل كيما هي، '
       'والحساب الجديد يتسجّل في الموسم الجديد. تأكّد؟';
