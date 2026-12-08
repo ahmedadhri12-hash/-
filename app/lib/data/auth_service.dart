@@ -82,14 +82,19 @@ class SecondaryAppWorkerAccountCreator implements WorkerAccountCreator {
 }
 
 class AuthService {
-  AuthService(this._auth, this._db, this._workerCreator);
+  AuthService(
+    this._auth,
+    this._db,
+    this._workerCreator, {
+    this.queueTimeout = const Duration(seconds: 15),
+  });
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
   final WorkerAccountCreator _workerCreator;
 
   /// Offline writes stay queued; after this the UI is told so.
-  static const _queueTimeout = Duration(seconds: 15);
+  final Duration queueTimeout;
 
   static final _usernamePattern = RegExp(r'^[a-z0-9._]+$');
 
@@ -258,23 +263,33 @@ class AuthService {
     final repo = AgencyRepository(_db, owner.uid, seasonId: '');
     Object? failure;
     try {
-      await repo.setWorkerPending(name, true).timeout(_queueTimeout);
       try {
-        await _workerCreator.create(
-          username: name,
-          password: password,
-          displayName: display,
-        );
+        await repo.setWorkerPending(name, true).timeout(queueTimeout);
       } catch (e) {
+        // Offline (timeout): the opening write is still queued and would
+        // reach the server later, leaving the signup window open. Queue the
+        // closing write behind it; the queue keeps their order.
         failure = e;
       }
+      if (failure == null) {
+        try {
+          await _workerCreator.create(
+            username: name,
+            password: password,
+            displayName: display,
+          );
+        } catch (e) {
+          failure = e;
+        }
+      }
+      // Always issued; awaited (with the timeout) only to report on it.
+      final close = repo.setWorkerPending(name, false);
       try {
-        await repo.setWorkerPending(name, false).timeout(_queueTimeout);
+        await close.timeout(queueTimeout);
       } catch (e) {
         failure ??= e;
+        unawaited(close.then((_) {}, onError: (_) {}));
       }
-    } catch (e) {
-      failure = e;
     } finally {
       repo.dispose();
     }
@@ -288,7 +303,7 @@ class AuthService {
       await _db
           .doc('${Paths.users}/$uid')
           .update({'active': false})
-          .timeout(_queueTimeout);
+          .timeout(queueTimeout);
     } catch (e) {
       throw _failure(e);
     }

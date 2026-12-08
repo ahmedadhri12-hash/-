@@ -50,6 +50,8 @@ Future<ProviderContainer> pumpAt(
   required String uid,
   required String location,
   List overrides = const [],
+  // false when something stays loading (a spinner never settles).
+  bool settle = true,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -65,8 +67,18 @@ Future<ProviderContainer> pumpAt(
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const AgencyApp()),
   );
-  await tester.pumpAndSettle();
+  Future<void> settleOrPump() async {
+    if (settle) {
+      await tester.pumpAndSettle();
+      return;
+    }
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  await settleOrPump();
   container.read(routerProvider).go(location);
-  await tester.pumpAndSettle();
+  await settleOrPump();
   return container;
 }

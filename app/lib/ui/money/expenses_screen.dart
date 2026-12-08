@@ -34,7 +34,10 @@ class ExpensesScreen extends ConsumerWidget {
           onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
         actions: [
-          ExcelExportButton(onPressed: () => exportSeasonExcel(context, ref)),
+          ExcelExportButton(
+            sources: seasonExportSources,
+            onPressed: () => exportSeasonExcel(context, ref),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(

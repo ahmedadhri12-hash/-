@@ -160,6 +160,17 @@ Map<String, int> datesStockGrams(Iterable<Movement> movements) {
   return out;
 }
 
+/// Agency net of the active trucks saved without variety lines: they lower
+/// [totalStockGrams] but no per-variety row of [datesStockGrams].
+int unlinedShipmentGrams(Iterable<Movement> movements) {
+  var t = 0;
+  for (final m in movements) {
+    if (m.isCancelled || m.kind != MovementKind.shipment) continue;
+    if ((m.varietyLines ?? const []).isEmpty) t += m.netGrams ?? 0;
+  }
+  return t;
+}
+
 /// Σ delivery net − Σ shipment net (agency weight).
 int totalStockGrams(Iterable<Movement> movements) {
   var t = 0;
@@ -214,6 +225,7 @@ Summary summarize({
   required Iterable<Payment> payments,
   required Iterable<Expense> expenses,
   required DateRange range,
+  required Set<String> personBuyerIds,
 }) {
   final upTo = movements.where((m) => !m.isCancelled && !m.date.isAfter(range.to)).toList();
 
@@ -266,7 +278,7 @@ Summary summarize({
   }
 
   return Summary(
-    boxes: boxBalancesByFactory(upTo),
+    boxes: boxBalancesByFactory(upTo, personBuyerIds: personBuyerIds),
     datesInGrams: inG,
     datesOutGrams: outG,
     receivedMillimes: received,

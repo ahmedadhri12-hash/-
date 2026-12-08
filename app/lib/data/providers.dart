@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/box_balances.dart';
 import '../domain/models.dart';
 import '../strings.dart';
 import 'auth_service.dart';
@@ -32,9 +33,10 @@ final authServiceProvider = Provider<AuthService>(
 );
 
 /// Shared so the app-level write-error listener can show SnackBars.
-final scaffoldMessengerKeyProvider = Provider<GlobalKey<ScaffoldMessengerState>>(
-  (_) => GlobalKey<ScaffoldMessengerState>(),
-);
+final scaffoldMessengerKeyProvider =
+    Provider<GlobalKey<ScaffoldMessengerState>>(
+      (_) => GlobalKey<ScaffoldMessengerState>(),
+    );
 
 /// The Firebase Auth user (null = signed out).
 final authUserProvider = StreamProvider<User?>(
@@ -206,8 +208,16 @@ StreamProvider<T> _operational<T>(
   return repo == null ? Stream.value(empty) : stream(repo);
 });
 
-final farmersProvider = _operational<List<Farmer>>(const [], (r) => r.farmers());
+final farmersProvider = _operational<List<Farmer>>(
+  const [],
+  (r) => r.farmers(),
+);
 final buyersProvider = _operational<List<Buyer>>(const [], (r) => r.buyers());
+
+/// Ids of the person buyers: their sales move no boxes.
+final personBuyerIdsProvider = Provider<Set<String>>(
+  (ref) => personBuyerIdsOf(ref.watch(buyersProvider).value ?? const []),
+);
 final numberOwnersProvider = _operational<Map<int, String>>(
   const {},
   (r) => r.numberOwners(),
@@ -255,7 +265,9 @@ final workersProvider = StreamProvider<List<AppUser>>((ref) {
       .snapshots()
       .map(
         (s) =>
-            s.docs.map((d) => AppUser.fromMap({...d.data(), 'uid': d.id})).toList()
+            s.docs
+                .map((d) => AppUser.fromMap({...d.data(), 'uid': d.id}))
+                .toList()
               ..sort((a, b) => a.displayName.compareTo(b.displayName)),
       );
 });

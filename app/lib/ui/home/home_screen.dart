@@ -70,6 +70,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       payments: const [],
       expenses: const [],
       range: range,
+      personBuyerIds: ref.watch(personBuyerIdsProvider),
     );
     final upTo = movements.where((m) => !m.date.isAfter(range.to)).toList();
 
@@ -194,6 +195,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _datesCard(Summary summary, List<Movement> upTo) {
     final byVariety = datesStockGrams(upTo).entries.where((e) => e.value != 0);
+    final unlined = unlinedShipmentGrams(upTo);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -231,6 +233,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   label: e.key,
                   value: formatKg(e.value),
                   valueColor: AppColors.muted,
+                ),
+              ),
+            // Trucks without variety lines leave the rows above too high;
+            // say by how much instead of guessing their varieties.
+            if (unlined != 0)
+              KeyedSubtree(
+                key: const Key('unlinedTrucks'),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16),
+                  child: LabelValueRow(
+                    label: S.unlinedTrucks,
+                    value: formatKg(unlined),
+                    valueColor: AppColors.muted,
+                  ),
                 ),
               ),
           ],
@@ -389,6 +405,7 @@ class OwnerSections extends ConsumerWidget {
       payments: paymentsA.requireValue,
       expenses: expensesA.requireValue,
       range: range,
+      personBuyerIds: ref.watch(personBuyerIdsProvider),
     );
 
     final overdueDays =
@@ -453,7 +470,7 @@ class OwnerSections extends ConsumerWidget {
                 KeyedSubtree(
                   key: const Key('moneyIOwe'),
                   child: LabelValueRow(
-                    label: S.farmersOweMe,
+                    label: S.iOweFarmers,
                     value: formatMoney(summary.iOweMillimes),
                     valueColor: AppColors.negative,
                   ),

@@ -1,17 +1,14 @@
-# date_agency
+# date_agency — وكالة التمر
 
-A new Flutter project.
+تطبيق أندرويد لوكالة تمر: الفلاحة والمشترين، المخاطر والكاميونات، الصناديق
+متاع كل معمل، الخلاص والمصاريف، الوصولات (PDF) وخروج الحسابات (Excel).
+يخدم بلاش إنترنت ويبعث المعلومات كي ترجع الشبكة.
 
-## Getting Started
+Android app for a date-collection agency: farmers and buyers, deliveries and
+trucks, per-factory box balances, payments and expenses, PDF receipts and Excel
+exports. Offline-first on Firebase Firestore (Spark plan, no Cloud Functions;
+access rules in `../firebase/firestore.rules`).
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Setup guide (Arabic): `../docs/SETUP-ar.md`
+- Design spec: `../docs/superpowers/specs/2026-12-07-date-agency-app-design.md`
+- Tests: `flutter test` here, rules tests in `../firebase/rules-test` (`npm test`).

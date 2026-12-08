@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -358,12 +360,6 @@ void main() {
     },
   );
 
-  test('takenNumbers streams farmer numbers', () async {
-    await pumpEventQueue();
-    await repo.addFarmer(number: 5, name: 'أ');
-    expect(await first(repo.takenNumbers()), {5});
-  });
-
   test(
     'writes are visible right after the call without awaiting commit',
     () async {
@@ -375,4 +371,206 @@ void main() {
       expect(await doc('history/buyers_${id}_1'), isNotNull);
     },
   );
+
+  group('concurrent offline edits: last writer wins, both in history', () {
+    final denied = FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'permission-denied',
+    );
+    late int calls;
+    late List<Object> errors;
+
+    /// [hook] runs for each commit (1-based call number); it decides whether
+    /// the batch commits or is rejected.
+    AgencyRepository repoWith(
+      Future<void> Function(int call, WriteBatch b) hook,
+    ) {
+      calls = 0;
+      errors = [];
+      final r = AgencyRepository(
+        db,
+        'u1',
+        seasonId: 's1',
+        commitBatch: (b) => hook(++calls, b),
+      );
+      r.writeErrors.listen(errors.add);
+      return r;
+    }
+
+    Future<void> seedFarmer() async {
+      await db.doc('farmers/f1').set({
+        'number': 5,
+        'name': 'علي',
+        'phone': '111',
+        'createdBy': 'u2',
+        'seasonId': 's1',
+        'status': 'active',
+        'version': 1,
+      });
+    }
+
+    /// Another phone's edit reaching the server first.
+    Future<void> otherPhone(String path, Map<String, dynamic> changes) async {
+      final cur = (await db.doc(path).get()).data()!;
+      final v = (cur['version'] as int? ?? 1) + 1;
+      final next = {...cur, ...changes, 'version': v};
+      await db.doc(path).set(next);
+      await db.doc('history/${path.replaceAll('/', '_')}_$v').set({
+        'path': path,
+        'version': v,
+        'data': next,
+        'by': 'u2',
+      });
+    }
+
+    test('a rejected edit is re-applied on the server version + 1', () async {
+      await seedFarmer();
+      final r = repoWith((call, b) async {
+        if (call == 1) {
+          await otherPhone('farmers/f1', {'phone': '999'});
+          throw denied;
+        }
+        await b.commit();
+      });
+      await r.updateFarmer('f1', name: 'سالم');
+      final f = await doc('farmers/f1');
+      expect(f!['version'], 3);
+      expect(f['name'], 'سالم'); // ours, written last
+      expect(f['phone'], '999'); // theirs, untouched by our edit
+      expect(f['createdBy'], 'u2');
+      expect((await doc('history/farmers_f1_2'))!['data']['phone'], '999');
+      final h3 = await doc('history/farmers_f1_3');
+      expect(h3!['data']['name'], 'سالم');
+      expect(h3['by'], 'u1');
+      expect(calls, 2);
+      expect(errors, isEmpty);
+    });
+
+    test('settings edits are recomputed from the server version', () async {
+      await db.doc('settings/app').set({
+        'ownerUid': 'u1',
+        'varieties': ['أ'],
+        'expenseCategories': ['ب'],
+        'overdueDays': 10,
+        'activeSeasonId': 's1',
+        'version': 1,
+      });
+      final r = repoWith((call, b) async {
+        if (call == 1) {
+          await otherPhone('settings/app', {
+            'varieties': ['أ', 'X'],
+          });
+          throw denied;
+        }
+        await b.commit();
+      });
+      await r.addVariety('Y');
+      final s = await doc('settings/app');
+      expect(s!['varieties'], ['أ', 'X', 'Y']);
+      expect(s['version'], 3);
+      expect(errors, isEmpty);
+    });
+
+    test('retries are bounded; the last failure is reported once', () async {
+      await seedFarmer();
+      final r = repoWith((call, b) async {
+        await otherPhone('farmers/f1', {'phone': 'p$call'});
+        throw denied;
+      });
+      await r.updateFarmer('f1', name: 'سالم');
+      await pumpEventQueue();
+      expect(calls, 1 + AgencyRepository.maxConflictRetries);
+      expect(errors, [denied]);
+      expect((await doc('farmers/f1'))!['name'], 'علي');
+    });
+
+    test('a rejection without a newer server version is not retried', () async {
+      await seedFarmer();
+      final r = repoWith((call, b) async => throw denied);
+      await r.updateFarmer('f1', name: 'سالم');
+      await pumpEventQueue();
+      expect(calls, 1);
+      expect(errors, [denied]);
+    });
+
+    test('other errors are reported without a retry', () async {
+      await seedFarmer();
+      final boom = FirebaseException(plugin: 'x', code: 'unavailable');
+      final r = repoWith((call, b) async {
+        await otherPhone('farmers/f1', {'phone': '999'});
+        throw boom;
+      });
+      await r.updateFarmer('f1', name: 'سالم');
+      await pumpEventQueue();
+      expect(calls, 1);
+      expect(errors, [boom]);
+    });
+
+    // Two edits on this phone while offline: the second was built on the
+    // local doc holding the first, so it carries both.
+    test(
+      'an older rejected edit is left to a newer one of the same doc',
+      () async {
+        await seedFarmer();
+        final gate1 = Completer<void>(), gate2 = Completer<void>();
+        final r = repoWith((call, b) async {
+          await b.commit(); // the local cache applies it at once
+          if (call == 1) {
+            await gate1.future;
+            throw denied;
+          }
+          if (call == 2) await gate2.future;
+        });
+        await r.updateFarmer('f1', name: 'A');
+        await pumpEventQueue();
+        await r.updateFarmer('f1', phone: 'P');
+        await pumpEventQueue();
+        gate1.complete();
+        await pumpEventQueue();
+        gate2.complete();
+        await pumpEventQueue();
+        expect(calls, 2);
+        expect(errors, isEmpty);
+        final f = await doc('farmers/f1');
+        expect(f!['name'], 'A');
+        expect(f['phone'], 'P');
+      },
+    );
+
+    test(
+      'when the newer edit is rejected too, its retry carries both',
+      () async {
+        await seedFarmer();
+        final gate1 = Completer<void>(), gate2 = Completer<void>();
+        final r = repoWith((call, b) async {
+          if (call == 3) return b.commit();
+          await b.commit();
+          if (call == 1) {
+            await gate1.future;
+            throw denied;
+          }
+          await gate2.future;
+          await otherPhone('farmers/f1', {'name': 'X', 'phone': 'Q'});
+          throw denied;
+        });
+        await r.updateFarmer('f1', name: 'A');
+        await pumpEventQueue();
+        await r.updateFarmer('f1', phone: 'P');
+        await pumpEventQueue();
+        gate1.complete();
+        await pumpEventQueue();
+        gate2.complete();
+        await pumpEventQueue();
+        expect(calls, 3);
+        expect(errors, isEmpty);
+        final f = await doc('farmers/f1');
+        expect(f!['name'], 'A');
+        expect(f['phone'], 'P');
+        // The fake has no separate cache: our local v2/v3 count as server
+        // versions, the other phone wrote v4, the retry v5.
+        expect(f['version'], 5);
+        expect((await doc('history/farmers_f1_5'))!['data']['name'], 'A');
+      },
+    );
+  });
 }

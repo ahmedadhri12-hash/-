@@ -52,7 +52,7 @@ class S {
   static const overdueDaysLabel = 'أيام تأخّر الصناديق';
   static const overdueDaysInvalid = 'عدد صحيح من 1 وفوق';
   static const varietiesSection = 'أصناف التمر';
-  static const expenseCategoriesSection = 'أصناف المصاريف';
+  static const expenseCategoriesSection = 'أنواع المصاريف';
   static const addItem = 'زيد';
   static const newItemLabel = 'جديد';
   static const hideItem = 'خبّي';
@@ -128,6 +128,8 @@ class S {
   static String farmerPick(int number, String name) => '$number — $name';
   static const boxOwner = 'صاحب الصناديق (المعمل)';
   static const boxCountField = 'عدد الصناديق';
+  static const personBoxesHint =
+      'الصناديق متاع الشاري: تنفع للصافي برك، وما تتحسبش في الصناديق';
   static const tareKg = 'وزن الصندوق (كغ)';
   static const grossKg = 'القائم (كغ)';
   static const varietyField = 'الصنف';
@@ -167,6 +169,7 @@ class S {
   static const driverNameField = 'اسم السائق';
   static const driverPhoneField = 'تلفون السائق';
   static const varietyLinesTitle = 'الصافي حسب الصنف (اختياري)';
+  static const unlinedTrucks = 'شاحنات بلا تفصيل الأصناف';
   static const addVarietyLine = 'زيد صنف';
   static const linesMustEqualNet = 'مجموع الأصناف لازم يساوي الصافي';
   static String boxesExceedWarning(int count, int full) =>
@@ -192,7 +195,7 @@ class S {
   static const expensesTitle = 'المصاريف';
   static const newExpense = 'مصروف جديد';
   static const editExpense = 'تصليح المصروف';
-  static const expenseCategory = 'صنف المصروف';
+  static const expenseCategory = 'نوع المصروف';
   static const addCategory = 'زيد نوع';
   static const newCategoryField = 'النوع الجديد';
   static const truckLinkField = 'كاميو (اختياري)';
@@ -217,7 +220,7 @@ class S {
   static const received = 'وصلني';
   static const factoriesOweMe = 'نسال المعامل';
   static const paidOut = 'عطيت';
-  static const farmersOweMe = 'الفلاحة يسالوني';
+  static const iOweFarmers = 'الفلاحة يسالوني';
   static const approxProfit = 'الربح التقريبي';
   static String unpricedDeliveries(int n) => '$n مخاطر بلا سوم';
   static String trucksWithoutSale(int n) => '$n كاميونات بلا سوم';
@@ -266,6 +269,7 @@ class S {
   static const receiptValue = 'القيمة';
   static const receiptStatus = 'الحالة';
   static const exportExcel = 'تصدير Excel';
+  static const exportLoading = 'المعطيات مازالت تتحمّل، استنّى شوية';
   static String exportFailed(String reason) => 'ما تصدّرش: $reason';
   static const sheetAccount = 'الحساب';
   static const sheetDeliveries = 'المخاطر';
@@ -287,7 +291,7 @@ class S {
   static const colSaleValue = 'قيمة البيع (د)';
   static const colPaid = 'المخلّص (د)';
   static const colBalance = 'الباقي (د)';
-  static const colCategory = 'الصنف';
+  static const colCategory = 'النوع';
   static const colDirection = 'النوع';
   static const colTotalValue = 'الجملة (د)';
   static const colType = 'النوع';

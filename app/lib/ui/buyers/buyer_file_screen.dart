@@ -23,7 +23,7 @@ class BuyerFileScreen extends ConsumerWidget {
 
   final String buyerId;
 
-  /// Task 12 inserts the PhotoStrip here.
+  /// The photos section (the app passes a PhotoStrip).
   final Widget? photosSlot;
 
   @override
@@ -85,6 +85,8 @@ class BuyerFileScreen extends ConsumerWidget {
         actions: [
           if (isOwner)
             ExcelExportButton(
+              sources: buyerExportSources,
+
               onPressed: () => exportBuyerExcel(context, ref, buyer),
             ),
           if (isOwner)

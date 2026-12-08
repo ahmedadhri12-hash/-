@@ -178,6 +178,31 @@ void main() {
     expect(docs.single['buyerId'], s.person);
   });
 
+  testWidgets('plate is optional for a person, required for a factory', (
+    tester,
+  ) async {
+    final s = await _seeded();
+    await pumpAt(tester, s.db, uid: 'worker1', location: '/truck/new');
+    await _pick(tester, 'buyerPicker', 'معمل الواحة');
+    await _type(tester, 'boxes', '10');
+    await _type(tester, 'tare', '2');
+    await _type(tester, 'gross', '500');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect((await s.db.collection('movements').get()).docs, isEmpty);
+    expect(find.text(S.fieldRequired), findsOneWidget);
+
+    await _pick(tester, 'buyerPicker', 'سالم التاجر');
+    expect(find.text(S.fieldRequired), findsNothing);
+    // The person's own boxes only serve the net: the hint says so.
+    expect(find.text(S.personBoxesHint), findsOneWidget);
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final docs = (await s.db.collection('movements').get()).docs;
+    expect(docs.single['buyerId'], s.person);
+    expect(docs.single['truck']['plate'], '');
+  });
+
   testWidgets('warns, without blocking, when boxes exceed full ones', (
     tester,
   ) async {

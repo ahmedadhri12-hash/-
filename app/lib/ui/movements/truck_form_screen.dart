@@ -26,7 +26,8 @@ class _Line {
 /// tare, gross and the agency's own net. No money here: the sale (factory
 /// weight and prices) is step 2, owner-only. With [editId] it corrects a
 /// saved truck. A factory truck carries only that factory's boxes, so the box
-/// owner is the buyer itself.
+/// owner is the buyer itself. A person brings his own boxes: plate optional,
+/// boxes may be 0, and boxes and tare only serve the net (no box balance).
 class TruckFormScreen extends ConsumerStatefulWidget {
   const TruckFormScreen({super.key, this.editId});
 
@@ -119,9 +120,12 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
     return sum == _rawNet;
   }
 
+  /// A factory truck needs its plate; a person's may have none.
+  bool get _plateOk => _isPerson || _plate.text.trim().isNotEmpty;
+
   bool get _valid =>
       _buyerId != null &&
-      _plate.text.trim().isNotEmpty &&
+      _plateOk &&
       _boxCount != null &&
       _tareGrams != null &&
       _grossGrams != null &&
@@ -256,6 +260,7 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
     final full = buyer?.type == BuyerType.factory
         ? (boxBalancesByFactory(
                 movements.where((m) => m.id != widget.editId),
+                personBuyerIds: personBuyerIdsOf(buyers),
               )[buyer!.id]?.fullInAgency ??
               0)
         : 0;
@@ -295,9 +300,7 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
               onChanged: _rebuild,
               decoration: InputDecoration(
                 labelText: S.plateField,
-                errorText: _showErrors && _plate.text.trim().isEmpty
-                    ? S.fieldRequired
-                    : null,
+                errorText: _showErrors && !_plateOk ? S.fieldRequired : null,
               ),
             ),
             const SizedBox(height: 12),
@@ -323,6 +326,7 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
               decimal: false,
               onChanged: _rebuild,
               errorText: _numErr(_boxes.text, _boxCount),
+              helperText: _isPerson ? S.personBoxesHint : null,
             ),
             if (exceeds)
               Padding(

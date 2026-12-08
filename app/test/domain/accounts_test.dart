@@ -150,6 +150,8 @@ void main() {
       expect(s['صنف ثاني'], 500);
       expect(s['الكل'], -100);
       expect(totalStockGrams(ms), 1500 - 450);
+      // Only the truck without lines: per-variety rows cannot show it.
+      expect(unlinedShipmentGrams(ms), 50);
     });
   });
 
@@ -173,6 +175,7 @@ void main() {
           payments: pays ?? [],
           expenses: ex ?? [],
           range: r ?? range,
+          personBuyerIds: const {},
         );
 
     test('profit = sale - purchase - expenses', () {
@@ -223,6 +226,7 @@ void main() {
         payments: [],
         expenses: [],
         range: range,
+        personBuyerIds: const {},
       );
       expect(s.totalEmptyInAgency, 60);
       expect(s.totalWithFarmers, 40);
@@ -230,6 +234,26 @@ void main() {
       expect(s.totalFullInAgency, 0);
       expect(s.boxes['F']!.owedToFactory, 100);
     });
+  });
+
+  test('a person sale moves no boxes in the summary', () {
+    final s = summarize(
+      movements: [
+        mv(MovementKind.factoryBoxesIn, buyer: 'F', boxes: 100),
+        mv(MovementKind.farmerBoxesOut, farmer: 'A', buyer: 'F', boxes: 40),
+        mv(MovementKind.delivery, farmer: 'A', buyer: 'F', boxes: 40),
+        mv(MovementKind.shipment, buyer: 'P', boxes: 30),
+      ],
+      prices: {},
+      shipmentPrices: {},
+      payments: [],
+      expenses: [],
+      range: DateRange(from: DateTime(2000), to: DateTime(2100)),
+      personBuyerIds: {'P'},
+    );
+    expect(s.boxes.keys, ['F']);
+    expect(s.totalFullInAgency, 40);
+    expect(s.totalOwedToFactories, 100);
   });
 
   group('DateRange', () {

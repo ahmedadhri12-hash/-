@@ -13,9 +13,6 @@ import '../widgets/picker_field.dart';
 import 'movement_actions.dart';
 import 'net_card.dart';
 
-String _dinarsText(int millimes) =>
-    millimes % 1000 == 0 ? '${millimes ~/ 1000}' : (millimes / 1000).toString();
-
 /// New مخطر, or (with [editId]) a correction of an existing one. Only the owner
 /// sees and writes the price (owner-only `movementPrices`).
 class DeliveryFormScreen extends ConsumerStatefulWidget {
@@ -103,7 +100,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
       _farmerId = id;
       if (!_editing && !_priceTouched) {
         final p = _lastPriceFor(id, movements, prices);
-        _price.text = p == null ? '' : _dinarsText(p);
+        _price.text = p == null ? '' : dinarsText(p);
       }
     });
   }
@@ -127,7 +124,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
         _gross.text = kgText(existing.grossGrams!);
       }
       final p = prices[existing.id];
-      if (p != null) _price.text = _dinarsText(p.buyPriceMillimesPerKg);
+      if (p != null) _price.text = dinarsText(p.buyPriceMillimesPerKg);
       return;
     }
     _factoryId = lastUsedFactoryId(movements, buyers);
@@ -146,7 +143,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     if (f != null) {
       _farmerId = f;
       final p = _lastPriceFor(f, movements, prices);
-      if (p != null) _price.text = _dinarsText(p);
+      if (p != null) _price.text = dinarsText(p);
     }
   }
 

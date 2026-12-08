@@ -15,9 +15,6 @@ import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
 import '../widgets/stat_card.dart';
 
-String _dinarsText(int millimes) =>
-    millimes % 1000 == 0 ? '${millimes ~/ 1000}' : (millimes / 1000).toString();
-
 class _SaleRow {
   _SaleRow({this.variety = allVarieties, String kg = '', String price = ''})
     : kg = TextEditingController(text: kg),
@@ -86,7 +83,7 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
         _SaleRow(
           variety: l.variety,
           kg: kgText(l.factoryGrams),
-          price: _dinarsText(l.priceMillimesPerKg),
+          price: dinarsText(l.priceMillimesPerKg),
         ),
       );
     }

@@ -18,12 +18,20 @@ class FarmerBoxBalance {
 }
 
 /// Balances keyed by box owner (the factory's buyerId). Zero-count movements
-/// are skipped so they never create an entry.
-Map<String, FactoryBoxBalance> boxBalancesByFactory(Iterable<Movement> ms) {
+/// are skipped so they never create an entry. A sale to a person (buyerId in
+/// [personBuyerIds]) is skipped too: the person brings his own boxes, so its
+/// box count and tare only serve the net and move no balance.
+Map<String, FactoryBoxBalance> boxBalancesByFactory(
+  Iterable<Movement> ms, {
+  required Set<String> personBuyerIds,
+}) {
   final out = <String, FactoryBoxBalance>{};
   for (final m in ms) {
     final owner = m.buyerId;
     if (m.isCancelled || owner == null || m.boxCount == 0) continue;
+    if (m.kind == MovementKind.shipment && personBuyerIds.contains(owner)) {
+      continue;
+    }
     final b = out.putIfAbsent(owner, FactoryBoxBalance.new);
     final n = m.boxCount;
     switch (m.kind) {
@@ -74,3 +82,9 @@ FarmerBoxBalance farmerBoxBalance(String farmerId, Iterable<Movement> ms) {
   }
   return b;
 }
+
+/// Ids of the buyers that are persons (their sales move no boxes).
+Set<String> personBuyerIdsOf(Iterable<Buyer> buyers) => {
+  for (final b in buyers)
+    if (b.type == BuyerType.person) b.id,
+};

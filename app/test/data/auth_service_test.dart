@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:date_agency/data/auth_service.dart';
 import 'package:date_agency/domain/models.dart';
+import 'package:date_agency/strings.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -32,6 +36,37 @@ class FakeCreator implements WorkerAccountCreator {
     created.add(username);
     return uid;
   }
+}
+
+/// Applies writes locally at once (like the offline cache) but only reports
+/// the commit as done once [online] completes: an offline phone.
+class OfflineDb extends FakeFirebaseFirestore {
+  final online = Completer<void>();
+  @override
+  WriteBatch batch() => _OfflineBatch(super.batch(), online.future);
+}
+
+class _OfflineBatch implements WriteBatch {
+  _OfflineBatch(this._inner, this._online);
+  final WriteBatch _inner;
+  final Future<void> _online;
+
+  @override
+  Future<void> commit() async {
+    await _inner.commit();
+    await _online;
+  }
+
+  @override
+  void delete(DocumentReference document) => _inner.delete(document);
+
+  @override
+  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) =>
+      _inner.set(document, data, options);
+
+  @override
+  void update<T>(DocumentReference<T> document, T data) =>
+      _inner.update(document, data);
 }
 
 void main() {
@@ -188,6 +223,39 @@ void main() {
       expect((await doc('settings/app'))!['pendingWorkers'],
           <String, dynamic>{});
       expect(creator.created, isEmpty);
+    });
+
+    test('offline: the opening write times out, the closing one is still '
+        'queued, so the signup window never stays open', () async {
+      await setUpOwner();
+      final offline = OfflineDb();
+      // Copy the owner's settings into the offline db.
+      await offline
+          .doc('settings/app')
+          .set((await db.doc('settings/app').get()).data()!);
+      final svc = AuthService(
+        auth,
+        offline,
+        FakeCreator(offline),
+        queueTimeout: const Duration(milliseconds: 20),
+      );
+      await expectLater(
+        svc.createWorker('salem', 'pw1234', 'سالم'),
+        throwsA(
+          isA<AuthFailure>().having(
+            (f) => f.message,
+            'message',
+            S.queuedUntilOnline,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final s = (await offline.doc('settings/app').get()).data()!;
+      expect(s['pendingWorkers'], <String, dynamic>{});
+      // open = v2, close = v3, both queued in order.
+      expect(s['version'], 3);
+      offline.online.complete();
+      await pumpEventQueue();
     });
 
     test('invalid usernames are rejected before any write', () async {

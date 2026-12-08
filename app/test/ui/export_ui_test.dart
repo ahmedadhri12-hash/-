@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:date_agency/data/providers.dart';
 import 'package:date_agency/domain/models.dart';
+import 'package:date_agency/ui/export/export_actions.dart';
 import 'package:date_agency/export/share_file.dart';
 import 'package:date_agency/strings.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -185,5 +188,56 @@ void main() {
     await tester.tap(find.byIcon(Icons.table_chart));
     await _until(tester, () => attempted);
     expect(find.textContaining('ما تصدّرش'), findsOneWidget);
+  });
+
+  test('file names lose the characters a file system refuses', () {
+    expect(
+      safeFileName(r'buyer-معمل/الواحة:1*?"<>|\.xlsx'),
+      'buyer-معمل_الواحة_1_______.xlsx',
+    );
+    expect(safeFileName('farmer-17.xlsx'), 'farmer-17.xlsx');
+  });
+
+  testWidgets('a buyer name with a slash still gives a valid file name', (
+    tester,
+  ) async {
+    final (db, _, _) = await _seeded();
+    final id = await repoFor(
+      db,
+    ).addBuyer(const Buyer(id: '', type: BuyerType.factory, name: 'معمل 1/2'));
+    final shared = _Shared();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/buyers/$id',
+      overrides: [shareFileProvider.overrideWithValue(shared.call)],
+    );
+    await tester.tap(find.byIcon(Icons.table_chart));
+    await _until(tester, () => shared.count > 0);
+    expect(shared.fileName, 'buyer-معمل 1_2.xlsx');
+  });
+
+  testWidgets('Excel export waits until the data has loaded', (tester) async {
+    final (db, farmerId, _) = await _seeded();
+    final shared = _Shared();
+    final never = StreamController<Map<String, DeliveryPrice>>();
+    addTearDown(never.close);
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/farmers/$farmerId',
+      overrides: [
+        shareFileProvider.overrideWithValue(shared.call),
+        deliveryPricesProvider.overrideWith((ref) => never.stream),
+      ],
+      settle: false,
+    );
+    final button = find.widgetWithIcon(IconButton, Icons.table_chart);
+    expect(tester.widget<IconButton>(button).onPressed, isNull);
+    await tester.tap(button);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shared.count, 0);
   });
 }

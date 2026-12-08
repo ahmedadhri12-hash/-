@@ -53,7 +53,7 @@ Movement _truck(String buyer, {int gross = 0}) => Movement(
   createdBy: 'owner1',
 );
 
-/// The Task 3 scenario: a farmer owed 1862.000 د of which 1000.000 د is paid,
+/// The home scenario: a farmer owed 1862.000 د of which 1000.000 د is paid,
 /// a factory that bought 27000.000 د of which 20000.000 د is paid, expenses
 /// of 2.250 د today and 4.500 د yesterday, one farmer holding boxes for 15
 /// days, one unpriced مخطر and one truck without a sale.
@@ -178,7 +178,7 @@ void main() {
     expect(_in('moneyReceived', '20000.000 د'), findsOneWidget);
     expect(_in('moneyPaidOut', '1000.000 د'), findsOneWidget);
     expect(find.text(S.factoriesOweMe), findsOneWidget);
-    expect(find.text(S.farmersOweMe), findsOneWidget);
+    expect(find.text(S.iOweFarmers), findsOneWidget);
     // Season: both expenses; 27000 - 1862 - 6.750.
     expect(_in('moneyExpenses', '6.750 د'), findsOneWidget);
     expect(_in('moneyProfit', '+25131.250 د'), findsOneWidget);
@@ -240,6 +240,9 @@ void main() {
     expect(_in('datesIn', '855 كغ'), findsOneWidget);
     expect(_in('datesOut', '10000 كغ'), findsOneWidget);
     expect(_in('datesLeft', '-9145 كغ'), findsOneWidget);
+    // The truck has no variety lines: the per-variety rows say so.
+    expect(find.text(S.unlinedTrucks), findsOneWidget);
+    expect(_in('unlinedTrucks', '10000 كغ'), findsOneWidget);
   });
 
   testWidgets('worker: boxes and dates only, three buttons, no money', (

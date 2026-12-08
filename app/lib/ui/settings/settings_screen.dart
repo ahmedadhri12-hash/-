@@ -149,7 +149,9 @@ class _SeasonSection extends ConsumerWidget {
             OutlinedButton.icon(
               icon: const Icon(Icons.table_chart),
               label: const Text(S.exportExcel),
-              onPressed: () => exportSeasonExcel(context, ref),
+              onPressed: exportReady(ref, seasonExportSources)
+                  ? () => exportSeasonExcel(context, ref)
+                  : null,
             ),
           ],
         ),

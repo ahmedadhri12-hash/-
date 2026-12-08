@@ -362,6 +362,22 @@ describe('movements', () => {
     );
   });
 
+  // Two phones edited m1 offline, both as version 2. The app's retry after
+  // the rejection re-applies its change on the server version (2) as 3.
+  test('concurrent edit: second v2 rejected, its retry as v3 accepted', async () => {
+    await seedMovement('m1', W1);
+    await assertSucceeds(
+      amend(as(OWNER), 'movements', 'm1', STORED_MOVEMENT, { note: 'phone A' }, OWNER),
+    );
+    await assertFails(
+      amend(as(OWNER), 'movements', 'm1', STORED_MOVEMENT, { boxCount: 11 }, OWNER),
+    );
+    const server = { ...STORED_MOVEMENT, note: 'phone A', version: 2 };
+    await assertSucceeds(
+      amend(as(OWNER), 'movements', 'm1', server, { boxCount: 11 }, OWNER),
+    );
+  });
+
   test('update without history rejected', async () => {
     await seedMovement('m1', W1);
     await assertFails(

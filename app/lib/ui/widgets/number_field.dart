@@ -33,6 +33,7 @@ class NumberField extends StatelessWidget {
     this.onChanged,
     this.decimal = true,
     this.suffixText,
+    this.helperText,
   });
 
   final TextEditingController controller;
@@ -41,6 +42,7 @@ class NumberField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final bool decimal;
   final String? suffixText;
+  final String? helperText;
 
   @override
   Widget build(BuildContext context) => TextField(
@@ -52,6 +54,8 @@ class NumberField extends StatelessWidget {
       labelText: label,
       errorText: errorText,
       suffixText: suffixText,
+      helperText: helperText,
+      helperMaxLines: 2,
     ),
   );
 }

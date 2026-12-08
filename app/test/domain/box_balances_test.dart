@@ -42,7 +42,7 @@ void main() {
   }
 
   test('factory scenario', () {
-    expectScenario(boxBalancesByFactory(scenario()));
+    expectScenario(boxBalancesByFactory(scenario(), personBuyerIds: const {}));
   });
 
   test('farmer scenario', () {
@@ -59,7 +59,7 @@ void main() {
       ...scenario(),
       mv(MovementKind.delivery, 5, farmer: 'A', buyer: 'F', status: 'cancelled'),
     ];
-    expectScenario(boxBalancesByFactory(ms));
+    expectScenario(boxBalancesByFactory(ms, personBuyerIds: const {}));
     expect(farmerBoxBalance('A', ms).stillHeld, 20);
   });
 
@@ -68,9 +68,22 @@ void main() {
       ...scenario(),
       mv(MovementKind.shipment, 0, buyer: 'P'),
     ];
-    final r = boxBalancesByFactory(ms);
+    final r = boxBalancesByFactory(ms, personBuyerIds: {'P'});
     expectScenario(r);
     expect(r.containsKey('P'), isFalse);
+  });
+
+  // The person brings his own boxes (sometimes not full): count and tare
+  // only serve the net, no box balance moves.
+  test('person sale with boxes changes no box balance at all', () {
+    final ms = [
+      ...scenario(),
+      mv(MovementKind.shipment, 40, buyer: 'P'),
+    ];
+    final r = boxBalancesByFactory(ms, personBuyerIds: {'P'});
+    expectScenario(r);
+    expect(r.containsKey('P'), isFalse);
+    expect(farmerBoxBalance('A', ms).stillHeld, 20);
   });
 
   test('farmer balance ignores other farmers', () {

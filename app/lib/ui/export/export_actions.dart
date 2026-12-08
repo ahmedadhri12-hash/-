@@ -2,6 +2,7 @@
 // carries the price, builds the file locally and hands it to the share sheet.
 // Failures show a SnackBar in the same style as write failures.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
@@ -22,6 +23,49 @@ void _fail(BuildContext context, Object e) {
 String agencyNameOf(AppSettings? settings) {
   final name = settings?.agencyName.trim() ?? '';
   return name.isEmpty ? S.appTitle : name;
+}
+
+/// [name] without the characters file systems refuse (a buyer or season
+/// name may contain `/`, `:` ...).
+String safeFileName(String name) =>
+    name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+
+/// The data each Excel export reads. An export starts only once every source
+/// has a value: before that the file would silently miss rows.
+typedef ExportSources = List<ProviderListenable<AsyncValue<Object?>>>;
+
+final ExportSources farmerExportSources = [
+  movementsProvider,
+  deliveryPricesProvider,
+  paymentsProvider,
+];
+
+final ExportSources buyerExportSources = [
+  movementsProvider,
+  shipmentPricesProvider,
+  paymentsProvider,
+];
+
+final ExportSources seasonExportSources = [
+  farmersProvider,
+  buyersProvider,
+  movementsProvider,
+  deliveryPricesProvider,
+  shipmentPricesProvider,
+  paymentsProvider,
+  expensesProvider,
+];
+
+/// Watches [sources] (keeping them loaded) and tells whether all have a value.
+bool exportReady(WidgetRef ref, ExportSources sources) =>
+    sources.every((p) => ref.watch(p).hasValue);
+
+/// Guard inside the export itself: false (with a SnackBar) while loading.
+bool _readyOrSay(BuildContext context, WidgetRef ref, ExportSources sources) {
+  if (sources.every((p) => ref.read(p).hasValue)) return true;
+  ScaffoldMessenger.of(context)
+      .showSnackBar(const SnackBar(content: Text(S.exportLoading)));
+  return false;
 }
 
 String _stamp(DateTime d) =>
@@ -81,7 +125,7 @@ Future<void> shareDeliveryReceipt(
     );
     await share(
       bytes: bytes,
-      fileName: 'receipt-${farmer.number}-${_stamp(m.date)}.pdf',
+      fileName: safeFileName('receipt-${farmer.number}-${_stamp(m.date)}.pdf'),
       mimeType: pdfMime,
     );
   } catch (e) {
@@ -94,17 +138,18 @@ Future<void> exportFarmerExcel(
   WidgetRef ref,
   Farmer farmer,
 ) async {
+  if (!_readyOrSay(context, ref, farmerExportSources)) return;
   final share = ref.read(shareFileProvider);
   try {
     final bytes = await exportFarmerAccount(
       farmer: farmer,
-      movements: ref.read(movementsProvider).value ?? const [],
-      prices: ref.read(deliveryPricesProvider).value ?? const {},
-      payments: ref.read(paymentsProvider).value ?? const [],
+      movements: ref.read(movementsProvider).requireValue,
+      prices: ref.read(deliveryPricesProvider).requireValue,
+      payments: ref.read(paymentsProvider).requireValue,
     );
     await share(
       bytes: bytes,
-      fileName: 'farmer-${farmer.number}.xlsx',
+      fileName: safeFileName('farmer-${farmer.number}.xlsx'),
       mimeType: xlsxMime,
     );
   } catch (e) {
@@ -117,17 +162,18 @@ Future<void> exportBuyerExcel(
   WidgetRef ref,
   Buyer buyer,
 ) async {
+  if (!_readyOrSay(context, ref, buyerExportSources)) return;
   final share = ref.read(shareFileProvider);
   try {
     final bytes = await exportBuyerAccount(
       buyer: buyer,
-      movements: ref.read(movementsProvider).value ?? const [],
-      prices: ref.read(shipmentPricesProvider).value ?? const {},
-      payments: ref.read(paymentsProvider).value ?? const [],
+      movements: ref.read(movementsProvider).requireValue,
+      prices: ref.read(shipmentPricesProvider).requireValue,
+      payments: ref.read(paymentsProvider).requireValue,
     );
     await share(
       bytes: bytes,
-      fileName: 'buyer-${buyer.name}.xlsx',
+      fileName: safeFileName('buyer-${buyer.name}.xlsx'),
       mimeType: xlsxMime,
     );
   } catch (e) {
@@ -136,6 +182,7 @@ Future<void> exportBuyerExcel(
 }
 
 Future<void> exportSeasonExcel(BuildContext context, WidgetRef ref) async {
+  if (!_readyOrSay(context, ref, seasonExportSources)) return;
   final share = ref.read(shareFileProvider);
   final active = ref.read(activeSeasonProvider).value;
   final range = DateRange.season(
@@ -144,36 +191,49 @@ Future<void> exportSeasonExcel(BuildContext context, WidgetRef ref) async {
   );
   try {
     final bytes = await exportSeason(
-      farmers: ref.read(farmersProvider).value ?? const [],
-      buyers: ref.read(buyersProvider).value ?? const [],
-      movements: ref.read(movementsProvider).value ?? const [],
-      deliveryPrices: ref.read(deliveryPricesProvider).value ?? const {},
-      shipmentPrices: ref.read(shipmentPricesProvider).value ?? const {},
-      payments: ref.read(paymentsProvider).value ?? const [],
+      farmers: ref.read(farmersProvider).requireValue,
+      buyers: ref.read(buyersProvider).requireValue,
+      movements: ref.read(movementsProvider).requireValue,
+      deliveryPrices: ref.read(deliveryPricesProvider).requireValue,
+      shipmentPrices: ref.read(shipmentPricesProvider).requireValue,
+      payments: ref.read(paymentsProvider).requireValue,
       // Expenses are flows: only this season's. Farmer/buyer accounts stay
       // all-time (debts and balances carry across seasons).
       expenses: [
-        for (final e in ref.read(expensesProvider).value ?? const <Expense>[])
+        for (final e in ref.read(expensesProvider).requireValue)
           if (range.contains(e.date)) e,
       ],
     );
     final season = ref.read(activeSeasonProvider).value?.name ?? 'season';
-    await share(bytes: bytes, fileName: '$season.xlsx', mimeType: xlsxMime);
+    await share(
+      bytes: bytes,
+      fileName: safeFileName('$season.xlsx'),
+      mimeType: xlsxMime,
+    );
   } catch (e) {
     if (context.mounted) _fail(context, e);
   }
 }
 
-/// App-bar button for the owner-only Excel exports.
-class ExcelExportButton extends StatelessWidget {
-  const ExcelExportButton({super.key, required this.onPressed});
+/// App-bar button for the owner-only Excel exports; disabled until every one
+/// of [sources] has loaded.
+class ExcelExportButton extends ConsumerWidget {
+  const ExcelExportButton({
+    super.key,
+    required this.sources,
+    required this.onPressed,
+  });
 
+  final ExportSources sources;
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    icon: const Icon(Icons.table_chart),
-    tooltip: S.exportExcel,
-    onPressed: onPressed,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ready = exportReady(ref, sources);
+    return IconButton(
+      icon: const Icon(Icons.table_chart),
+      tooltip: ready ? S.exportExcel : S.exportLoading,
+      onPressed: ready ? onPressed : null,
+    );
+  }
 }

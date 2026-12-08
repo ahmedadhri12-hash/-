@@ -96,7 +96,10 @@ class BoxesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final movements = ref.watch(movementsProvider).value ?? const <Movement>[];
     final names = buyerNames(ref.watch(buyersProvider).value ?? const []);
-    final balances = boxBalancesByFactory(movements);
+    final balances = boxBalancesByFactory(
+      movements,
+      personBuyerIds: ref.watch(personBuyerIdsProvider),
+    );
     final owners = balances.keys.toList()
       ..sort((a, b) => (names[a] ?? '').compareTo(names[b] ?? ''));
     return Scaffold(

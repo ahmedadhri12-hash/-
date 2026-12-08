@@ -54,19 +54,52 @@ const _versioned = {
 
 const _metaKeys = ['createdBy', 'createdAt', 'seasonId', 'status'];
 
+/// Computes an edit's field changes from the doc it is applied to (so a
+/// retry after a conflict recomputes them from the server's version).
+typedef _Changes = _Json Function(_Json current);
+
+/// An edit of one doc not yet confirmed by the server.
+class _PendingAmend {
+  _PendingAmend(this.changesFor, {this.replace = false, this.extras});
+  final _Changes changesFor;
+  final bool replace;
+
+  /// Other writes of the same batch (e.g. a guard doc), replayed on retry.
+  final void Function(WriteBatch b)? extras;
+}
+
 class AgencyRepository {
   final FirebaseFirestore db;
   final String uid;
   final String seasonId;
-  AgencyRepository(this.db, this.uid, {required this.seasonId});
+
+  /// [commitBatch] replaces `WriteBatch.commit` (tests inject failures).
+  AgencyRepository(
+    this.db,
+    this.uid, {
+    required this.seasonId,
+    Future<void> Function(WriteBatch b)? commitBatch,
+  }) : _commitBatch = commitBatch ?? ((b) => b.commit());
+
+  final Future<void> Function(WriteBatch b) _commitBatch;
+
+  /// How many times an edit rejected because another phone edited the same
+  /// doc first is re-applied on top of the server's version.
+  static const maxConflictRetries = 3;
 
   final _errors = StreamController<Object>.broadcast();
+  bool _disposed = false;
+
+  /// Unconfirmed edits per doc path, oldest first.
+  final _pending = <String, List<_PendingAmend>>{};
 
   /// Failures of write batches (e.g. rejected by rules on sync). Writes are
   /// never awaited for server acknowledgement so they work offline.
   Stream<Object> get writeErrors => _errors.stream;
 
   void dispose() {
+    _disposed = true;
+    _pending.clear();
     _errors.close();
     _priceHub?.close();
     _priceSub?.cancel();
@@ -74,11 +107,13 @@ class AgencyRepository {
 
   CollectionReference<_Json> _col(String name) => db.collection(name);
 
+  void _report(Object e) {
+    if (!_errors.isClosed) _errors.add(e);
+  }
+
   /// Starts the commit without waiting for the server.
   void _commit(WriteBatch b) {
-    b.commit().catchError((Object e) {
-      if (!_errors.isClosed) _errors.add(e);
-    });
+    _commitBatch(b).catchError(_report);
   }
 
   // ---------------------------------------------------------------- encoding
@@ -174,15 +209,6 @@ class AgencyRepository {
     final d = await _col(Paths.photoData).doc(id).get();
     return d.exists ? _bytes(d.data()!['jpeg']) : null;
   }
-
-  /// Farmer numbers ever used (the create-only guard docs). Listening keeps the
-  /// collection cached for offline duplicate checks.
-  Stream<Set<int>> takenNumbers() => _col(Paths.farmerNumbers).snapshots().map(
-    (s) => {
-      for (final d in s.docs)
-        if (int.tryParse(d.id) != null) int.parse(d.id),
-    },
-  );
 
   /// number -> farmerId from the guard docs. A farmer whose own id is not the
   /// holder of their number lost the race on sync (duplicate number).
@@ -355,39 +381,160 @@ class AgencyRepository {
     _history(b, collection, id, 1, data);
   }
 
-  /// Writes the doc as (stored version + 1): meta from the current doc, the
-  /// rest from current + [changes] (null value = field removed), or only
-  /// [changes] when [replace]. The history snapshot is the same map.
+  static int _versionOf(_Json doc) => (doc['version'] as int?) ?? 1;
+
+  /// Writes `collection/id` as ([current] version + 1) with [amends] applied
+  /// in order: each keeps the meta fields of [current] and takes the rest
+  /// from the doc so far + its changes (null value = field removed), or only
+  /// its changes when `replace`. The history snapshot is the same map.
   /// createdAt is never written: it is immutable under the security rules,
   /// and a doc created offline reads it back as null (pending server time),
   /// so the edit is an update of every other field (dropped ones deleted).
-  /// Commits unless [into] is given (the caller commits then).
-  Future<void> _amend(
+  void _writeAmend(
+    WriteBatch b,
     String collection,
     String id,
-    _Json changes, {
-    bool replace = false,
-    WriteBatch? into,
-  }) async {
-    final current = await _current(collection, id);
-    final next = ((current['version'] as int?) ?? 1) + 1;
-    final doc = <String, dynamic>{};
-    if (!replace) doc.addAll(current);
-    for (final k in _metaKeys) {
-      if (current.containsKey(k)) doc[k] = current[k];
+    _Json current,
+    List<_PendingAmend> amends,
+  ) {
+    var doc = <String, dynamic>{...current};
+    for (final a in amends) {
+      final changes = a.changesFor(doc);
+      final next = <String, dynamic>{if (!a.replace) ...doc};
+      for (final k in _metaKeys) {
+        if (current.containsKey(k)) next[k] = current[k];
+      }
+      changes.forEach((k, v) => v == null ? next.remove(k) : next[k] = v);
+      doc = next;
     }
-    changes.forEach((k, v) => v == null ? doc.remove(k) : doc[k] = v);
+    final version = _versionOf(current) + 1;
     doc
       ..remove('createdAt')
-      ..['version'] = next;
-    final b = into ?? db.batch();
+      ..['version'] = version;
     b.update(_col(collection).doc(id), {
       for (final k in current.keys)
         if (k != 'createdAt' && !doc.containsKey(k)) k: FieldValue.delete(),
       ...doc,
     });
-    _history(b, collection, id, next, doc);
-    if (into == null) _commit(b);
+    _history(b, collection, id, version, doc);
+  }
+
+  /// Edits a doc as (stored version + 1) with [changes] (see [_writeAmend])
+  /// plus [extras] in the same batch; the commit is not awaited.
+  Future<void> _amend(
+    String collection,
+    String id,
+    _Json changes, {
+    bool replace = false,
+    void Function(WriteBatch b)? extras,
+  }) => _amendWith(
+    collection,
+    id,
+    (_) => changes,
+    replace: replace,
+    extras: extras,
+  );
+
+  /// Like [_amend], with changes computed from the doc they apply to.
+  ///
+  /// Two phones editing the same doc offline both write version N+1; the
+  /// rules reject the later one on sync. The owner's rule is last writer
+  /// wins with both versions in history, so a rejected edit is re-applied
+  /// (its changes recomputed) on top of the server's version as version + 1
+  /// with its own history doc, up to [maxConflictRetries] times; only then
+  /// is the failure reported on [writeErrors].
+  Future<void> _amendWith(
+    String collection,
+    String id,
+    _Changes changesFor, {
+    bool replace = false,
+    void Function(WriteBatch b)? extras,
+  }) async {
+    final current = await _current(collection, id);
+    final amend = _PendingAmend(changesFor, replace: replace, extras: extras);
+    _pending.putIfAbsent('$collection/$id', () => []).add(amend);
+    final b = db.batch();
+    extras?.call(b);
+    _writeAmend(b, collection, id, current, [amend]);
+    unawaited(
+      _settle(collection, id, amend, _versionOf(current), _commitBatch(b)),
+    );
+  }
+
+  static bool _isRejection(Object e) =>
+      e is FirebaseException &&
+      const {
+        'permission-denied',
+        'failed-precondition',
+        'aborted',
+        'already-exists',
+      }.contains(e.code);
+
+  bool _isNewest(String path, _PendingAmend amend) =>
+      _pending[path]?.lastOrNull == amend;
+
+  Future<_Json?> _serverDoc(String collection, String id) async {
+    final s = await _col(collection)
+        .doc(id)
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 10));
+    return s.exists ? s.data() : null;
+  }
+
+  /// Waits for [commit] of [amend] (built on version [base]) and resolves a
+  /// version conflict. A newer edit of the same doc from this phone was built
+  /// on the local doc that already held this one, so while it is in flight
+  /// this one is left to it; when it is confirmed (or retried) this one is
+  /// too.
+  Future<void> _settle(
+    String collection,
+    String id,
+    _PendingAmend amend,
+    int base,
+    Future<void> commit,
+  ) async {
+    final path = '$collection/$id';
+    Object? error;
+    try {
+      await commit;
+    } catch (e) {
+      error = e;
+    }
+    for (var i = 0; error != null && i < maxConflictRetries; i++) {
+      if (_disposed || !_isRejection(error)) break;
+      if (!_isNewest(path, amend)) return;
+      final _Json? server;
+      try {
+        server = await _serverDoc(collection, id);
+      } catch (_) {
+        break;
+      }
+      if (!_isNewest(path, amend)) return;
+      final list = _pending[path]!;
+      // Same version as when built: rejected for another reason.
+      if (server == null || _versionOf(server) <= base) break;
+      final amends = [...list];
+      final b = db.batch();
+      for (final a in amends) {
+        a.extras?.call(b);
+      }
+      _writeAmend(b, collection, id, server, amends);
+      base = _versionOf(server);
+      try {
+        await _commitBatch(b);
+        error = null;
+      } catch (e) {
+        error = e;
+      }
+    }
+    final list = _pending[path];
+    if (list != null) {
+      final at = list.indexOf(amend);
+      if (at < 0 && error == null) return;
+      if (at >= 0) list.removeRange(0, at + 1);
+      if (list.isEmpty) _pending.remove(path);
+    }
+    if (error != null) _report(error);
   }
 
   // --------------------------------------------------------------- farmers
@@ -417,14 +564,16 @@ class AgencyRepository {
   /// The old farmerNumbers doc stays (rules forbid delete).
   Future<void> changeFarmerNumber(String farmerId, int newNumber) async {
     await _assertNumberFree(newNumber);
-    final b = db.batch();
-    b.set(_col(Paths.farmerNumbers).doc('$newNumber'), {
-      'farmerId': farmerId,
-      'createdBy': uid,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await _amend(Paths.farmers, farmerId, {'number': newNumber}, into: b);
-    _commit(b);
+    await _amend(
+      Paths.farmers,
+      farmerId,
+      {'number': newNumber},
+      extras: (b) => b.set(_col(Paths.farmerNumbers).doc('$newNumber'), {
+        'farmerId': farmerId,
+        'createdBy': uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      }),
+    );
   }
 
   /// Name and phone only; use [changeFarmerNumber] for the number.
@@ -592,16 +741,12 @@ class AgencyRepository {
   // -------------------------------------------------------------- settings
 
   /// settings/app is created by owner setup, never here.
-  Future<void> _amendSettings(
-    _Json Function(AppSettings current) change,
-  ) async {
-    final cur = await _current(Paths.settings, Paths.settingsDocId);
-    await _amend(
-      Paths.settings,
-      Paths.settingsDocId,
-      change(AppSettings.fromMap(_read(Paths.settingsDocId, cur))),
-    );
-  }
+  Future<void> _amendSettings(_Json Function(AppSettings current) change) =>
+      _amendWith(
+        Paths.settings,
+        Paths.settingsDocId,
+        (cur) => change(AppSettings.fromMap(_read(Paths.settingsDocId, cur))),
+      );
 
   Future<void> addVariety(String name) => _amendSettings(
     (s) => {
@@ -667,9 +812,9 @@ class AgencyRepository {
     } else {
       map.remove(username);
     }
-    await _amend(Paths.settings, Paths.settingsDocId, {
-      'pendingWorkers': map,
-    }, into: b);
+    _writeAmend(b, Paths.settings, Paths.settingsDocId, cur, [
+      _PendingAmend((_) => {'pendingWorkers': map}),
+    ]);
     if (!pending) {
       // Workaround for fake_cloud_firestore only: it merges nested maps on
       // update, so the whole-map replacement above would not drop the key.
@@ -708,15 +853,15 @@ class AgencyRepository {
     required DateTime startDate,
   }) async {
     final id = _col(Paths.seasons).doc().id;
-    final b = db.batch();
-    _create(b, Paths.seasons, id, {
-      'name': name,
-      'startDate': Timestamp.fromDate(startDate),
-    }, seasonIdOverride: id);
-    await _amend(Paths.settings, Paths.settingsDocId, {
-      'activeSeasonId': id,
-    }, into: b);
-    _commit(b);
+    await _amend(
+      Paths.settings,
+      Paths.settingsDocId,
+      {'activeSeasonId': id},
+      extras: (b) => _create(b, Paths.seasons, id, {
+        'name': name,
+        'startDate': Timestamp.fromDate(startDate),
+      }, seasonIdOverride: id),
+    );
     return id;
   }
 
