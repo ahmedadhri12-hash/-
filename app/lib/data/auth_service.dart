@@ -35,46 +35,79 @@ abstract class WorkerAccountCreator {
   });
 }
 
-/// Production creator: a second FirebaseApp has its own auth session, so the
-/// owner's stays untouched.
-class SecondaryAppWorkerAccountCreator implements WorkerAccountCreator {
-  static const _appName = 'secondary';
+/// Creates the worker's auth account on [auth] and its users/{uid} profile
+/// on [db] (both bound to a secondary app, so the owner stays signed in).
+///
+/// Recovers an account a previous attempt left behind: when the email is
+/// already registered and [password] matches it, the profile is written if
+/// missing (or kept if present) instead of failing with "username taken".
+Future<String> createWorkerAccount(
+  FirebaseAuth auth,
+  FirebaseFirestore db, {
+  required String username,
+  required String password,
+  required String displayName,
+}) async {
+  final email = usernameToEmail(username);
+  String uid;
+  try {
+    final cred = await auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    uid = cred.user!.uid;
+  } on FirebaseAuthException catch (e) {
+    if (e.code != 'email-already-in-use') rethrow;
+    try {
+      final cred = await auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      uid = cred.user!.uid;
+    } on FirebaseAuthException {
+      // Another password: a real, different account owns the name.
+      throw e;
+    }
+  }
+  final ref = db.collection(Paths.users).doc(uid);
+  // The rules let a user read their own profile.
+  final existing = await ref.get();
+  if (!existing.exists) {
+    // The rules accept this write from the new account only while the
+    // username is in settings/app.pendingWorkers.
+    await ref.set({
+      'role': Role.worker.name,
+      'username': normalizeUsername(username),
+      'displayName': displayName.trim(),
+      'active': true,
+    });
+  }
+  await auth.signOut();
+  return uid;
+}
 
+/// Production creator: a second FirebaseApp has its own auth session, so the
+/// owner's stays untouched. Each creation uses a fresh app name: reusing a
+/// deleted app's name can hand back stale plugin instances.
+class SecondaryAppWorkerAccountCreator implements WorkerAccountCreator {
   @override
   Future<String> create({
     required String username,
     required String password,
     required String displayName,
   }) async {
-    FirebaseApp app;
+    final app = await Firebase.initializeApp(
+      name: 'worker-${DateTime.now().microsecondsSinceEpoch}',
+      options: Firebase.app().options,
+    );
     try {
-      app = Firebase.app(_appName);
-    } on FirebaseException {
-      app = await Firebase.initializeApp(
-        name: _appName,
-        options: Firebase.app().options,
-      );
-    }
-    try {
-      final auth = FirebaseAuth.instanceFor(app: app);
-      final cred = await auth.createUserWithEmailAndPassword(
-        email: usernameToEmail(username),
+      return await createWorkerAccount(
+        FirebaseAuth.instanceFor(app: app),
+        FirebaseFirestore.instanceFor(app: app),
+        username: username,
         password: password,
+        displayName: displayName,
       );
-      final uid = cred.user!.uid;
-      // The rules accept this write from the new account only while the
-      // username is in settings/app.pendingWorkers.
-      await FirebaseFirestore.instanceFor(app: app)
-          .collection(Paths.users)
-          .doc(uid)
-          .set({
-            'role': Role.worker.name,
-            'username': normalizeUsername(username),
-            'displayName': displayName.trim(),
-            'active': true,
-          });
-      await auth.signOut();
-      return uid;
     } finally {
       await app.delete();
     }
