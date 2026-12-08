@@ -97,4 +97,42 @@ class S {
   static const buyerPaid = 'خلّص';
   static const owesMe = 'نسالو';
   static const awaitingFactoryWeight = 'ما جاش وزن المعمل';
+
+  // Movements: delivery (مخطر) and box entry
+  static const newDelivery = 'مخطر جديد';
+  static const editDelivery = 'تصليح المخطر';
+  static const recordDelivery = 'سجّل مخطر';
+  static const farmerField = 'الفلاح';
+  static String farmerPick(int number, String name) => '$number — $name';
+  static const boxOwner = 'صاحب الصناديق (المعمل)';
+  static const boxCountField = 'عدد الصناديق';
+  static const tareKg = 'وزن الصندوق (كغ)';
+  static const grossKg = 'القائم (كغ)';
+  static const varietyField = 'النوع';
+  static const buyPriceField = 'السوم (د/كغ)';
+  static const netShort = 'صافي';
+  static const negativeNet = 'القائم أقل من وزن الصناديق';
+  static const noteField = 'ملاحظة';
+  static const noteRequired = 'اكتب ملاحظة (ضرورية للصناديق الضايعة)';
+  static const numberBad = 'رقم غالط';
+  static const pickSearch = 'قلّب';
+  static const kindFactoryBoxesIn = 'صناديق دخلت من المعمل';
+  static const kindFactoryBoxesReturn = 'صناديق رجّعناها للمعمل';
+  static const kindFarmerBoxesOut = 'صناديق للفلاح';
+  static const kindFarmerEmptyReturn = 'صناديق فارغة رجعت من الفلاح';
+  static const kindBoxesLost = 'صناديق ضايعة';
+  static const kindDelivery = 'مخطر';
+  static const kindShipment = 'كاميو';
+  static const boxMovementsTitle = 'حركة الصناديق';
+  static const noBoxMovements = 'ما فما حتى حركة';
+  static const fix = 'تصليح';
+  static const historyAction = 'السجل';
+  static const historyTitle = 'سجل التغييرات';
+  static const noHistory = 'ما فما حتى تغيير';
+  static String versionN(int n) => 'النسخة $n';
+  static const cancelledTag = 'ملغي';
+  static const confirmCancelMovement = 'تأكيد إلغاء هذه الحركة؟';
+  static const yes = 'نعم';
+  static const no = 'لا';
+  static const movementNotAllowed = 'ما تنجمش تبدّل هذه الحركة';
 }

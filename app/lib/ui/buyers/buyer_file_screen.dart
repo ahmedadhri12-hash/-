@@ -9,6 +9,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
+import '../movements/movement_actions.dart';
 import '../widgets/call_button.dart';
 import '../widgets/stat_card.dart';
 import 'buyers_list_screen.dart';
@@ -45,6 +46,19 @@ class BuyerFileScreen extends ConsumerWidget {
             )
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date));
+    // Box movements owned by this factory (the box owner is the buyer).
+    final boxMovements =
+        buyer.type == BuyerType.factory
+            ? (movements
+                  .where(
+                    (m) =>
+                        m.buyerId == buyerId &&
+                        m.kind != MovementKind.delivery &&
+                        m.kind != MovementKind.shipment,
+                  )
+                  .toList()
+                ..sort((a, b) => a.date.compareTo(b.date)))
+            : const <Movement>[];
     final prices = isOwner
         ? ref.watch(shipmentPricesProvider).value ??
               const <String, ShipmentPrice>{}
@@ -108,6 +122,16 @@ class BuyerFileScreen extends ConsumerWidget {
                 ],
             ],
           ),
+          if (buyer.type == BuyerType.factory)
+            SectionCard(
+              title: S.boxMovementsTitle,
+              children: [
+                if (boxMovements.isEmpty)
+                  const Text(S.noBoxMovements, style: muted)
+                else
+                  for (final m in boxMovements) BoxMovementTile(movement: m),
+              ],
+            ),
           if (isOwner) _AccountCard(buyerId, movements, prices, payments),
           ?photosSlot,
         ],

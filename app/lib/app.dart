@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/providers.dart';
+import 'domain/models.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'ui/auth/login_screen.dart';
@@ -13,6 +14,9 @@ import 'ui/buyers/buyers_list_screen.dart';
 import 'ui/farmers/farmer_file_screen.dart';
 import 'ui/farmers/farmer_form_screen.dart';
 import 'ui/farmers/farmers_list_screen.dart';
+import 'ui/movements/box_movement_form_screen.dart';
+import 'ui/movements/delivery_form_screen.dart';
+import 'ui/movements/movement_history_screen.dart';
 import 'ui/placeholders.dart';
 import 'ui/settings/settings_screen.dart';
 
@@ -113,7 +117,9 @@ String? redirectFor(Session session, String location) {
       final money = location == '/money' || location.startsWith('/money/');
       // Editing farmer/buyer details (and farmer numbers) is the owner's.
       final edit = RegExp(r'^/(farmers|buyers)/[^/]+/edit$').hasMatch(location);
-      return (money || edit) && !session.isOwner ? '/' : null;
+      // Movement history is the owner's.
+      final history = RegExp(r'^/movements/[^/]+/history$').hasMatch(location);
+      return (money || edit || history) && !session.isOwner ? '/' : null;
   }
 }
 
@@ -153,6 +159,28 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/buyers/:id',
         builder: (_, st) => BuyerFileScreen(buyerId: st.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/delivery/new',
+        builder: (_, st) => DeliveryFormScreen(
+          editId: st.uri.queryParameters['edit'],
+          farmerId: st.uri.queryParameters['farmerId'],
+        ),
+      ),
+      GoRoute(
+        path: '/boxes/new',
+        builder: (_, st) => BoxMovementFormScreen(
+          kind:
+              MovementKind.values.asNameMap()[st.uri.queryParameters['kind']] ??
+              MovementKind.factoryBoxesIn,
+          editId: st.uri.queryParameters['edit'],
+          farmerId: st.uri.queryParameters['farmerId'],
+        ),
+      ),
+      GoRoute(
+        path: '/movements/:id/history',
+        builder: (_, st) =>
+            MovementHistoryScreen(movementId: st.pathParameters['id']!),
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
     ],

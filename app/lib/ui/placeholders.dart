@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
+import '../domain/models.dart';
 import '../strings.dart';
+import 'movements/movement_actions.dart';
 
 class HomePlaceholder extends ConsumerWidget {
   const HomePlaceholder({super.key});
@@ -49,6 +51,21 @@ class HomePlaceholder extends ConsumerWidget {
                 title: const Text(S.moneySection),
                 onTap: () => context.go('/money/payments'),
               ),
+            ),
+          ListTile(
+            title: const Text(S.newDelivery),
+            onTap: () => context.push('/delivery/new'),
+          ),
+          for (final k in const [
+            MovementKind.factoryBoxesIn,
+            MovementKind.factoryBoxesReturn,
+            MovementKind.farmerBoxesOut,
+            MovementKind.farmerEmptyReturn,
+            MovementKind.boxesLost,
+          ])
+            ListTile(
+              title: Text(kindLabel(k)),
+              onTap: () => context.push('/boxes/new?kind=${k.name}'),
             ),
         ],
       ),

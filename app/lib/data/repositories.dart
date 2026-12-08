@@ -18,6 +18,20 @@ class DuplicateFarmerNumber implements Exception {
 
 typedef _Json = Map<String, dynamic>;
 
+/// One version of a doc, from `history/`.
+class HistoryEntry {
+  final int version;
+  final String by;
+  final DateTime? at;
+  final Map<String, dynamic> data;
+  const HistoryEntry({
+    required this.version,
+    required this.by,
+    required this.at,
+    required this.data,
+  });
+}
+
 /// Collections whose docs carry version/status and may be cancelled.
 const _versioned = {
   Paths.movements,
@@ -177,6 +191,27 @@ class AgencyRepository {
           }),
     },
   );
+
+  /// All versions of `collection/id`, newest first (owner only: the rules
+  /// forbid workers to read history).
+  Stream<List<HistoryEntry>> history(String collection, String id) =>
+      _col(Paths.history)
+          .where('path', isEqualTo: '$collection/$id')
+          .snapshots()
+          .map((s) {
+            final list = [
+              for (final d in s.docs)
+                HistoryEntry(
+                  version: (d.data()['version'] as int?) ?? 0,
+                  by: (d.data()['by'] as String?) ?? '',
+                  at: _decode(d.data()['at']) as DateTime?,
+                  data: Map<String, dynamic>.from(
+                    _decode(d.data()['data']) as Map? ?? const {},
+                  ),
+                ),
+            ]..sort((a, b) => b.version.compareTo(a.version));
+            return list;
+          });
 
   Stream<AppSettings> settings() => _col(Paths.settings)
       .doc(Paths.settingsDocId)

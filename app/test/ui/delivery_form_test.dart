@@ -1,0 +1,249 @@
+import 'package:date_agency/data/providers.dart';
+import 'package:date_agency/data/repositories.dart';
+import 'package:date_agency/domain/models.dart';
+import 'package:date_agency/strings.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'ui_harness.dart';
+
+Future<(FakeFirebaseFirestore, String farmerId)> _seeded() async {
+  final db = FakeFirebaseFirestore();
+  await seedUsers(db);
+  final repo = repoFor(db);
+  final farmer = await repo.addFarmer(number: 17, name: 'محمد بن علي');
+  await repo.addBuyer(
+    const Buyer(id: '', type: BuyerType.factory, name: 'معمل الواحة'),
+  );
+  return (db, farmer);
+}
+
+Future<void> _type(WidgetTester t, String key, String text) async {
+  await t.enterText(find.byKey(Key(key)), text);
+  await t.pump();
+}
+
+Future<void> _pick(WidgetTester t, String key, String text) async {
+  await t.tap(find.byKey(Key(key)));
+  await t.pumpAndSettle();
+  await t.tap(find.text(text));
+  await t.pumpAndSettle();
+}
+
+Future<void> _fillDelivery(WidgetTester t, {String gross = '520'}) async {
+  await _pick(t, 'farmerPicker', S.farmerPick(17, 'محمد بن علي'));
+  await _pick(t, 'factoryPicker', 'معمل الواحة');
+  await _pick(t, 'varietyPicker', 'دقلة نور');
+  await _type(t, 'boxes', '10');
+  await _type(t, 'tare', '2');
+  await _type(t, 'gross', gross);
+}
+
+FilledButton _saveButton(WidgetTester t) =>
+    t.widget<FilledButton>(find.widgetWithText(FilledButton, S.save));
+
+void main() {
+  // Tall surface so the whole form is on screen.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    view.physicalSize = const Size(800, 2400);
+    view.devicePixelRatio = 1;
+    addTearDown(view.resetPhysicalSize);
+    addTearDown(view.resetDevicePixelRatio);
+  });
+
+  testWidgets('arabic-indic gross shows live net 500 كغ and the formula', (
+    tester,
+  ) async {
+    final (db, _) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    await _type(tester, 'gross', '٥٢٠');
+    await _type(tester, 'boxes', '10');
+    await _type(tester, 'tare', '2');
+    expect(find.text('500 كغ'), findsOneWidget);
+    expect(find.text('520 − (10 × 2)'), findsOneWidget);
+    expect(find.text(S.negativeNet), findsNothing);
+  });
+
+  testWidgets('negative net disables save and shows the message', (tester) async {
+    final (db, _) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    await _type(tester, 'gross', '10');
+    await _type(tester, 'boxes', '10');
+    await _type(tester, 'tare', '2');
+    expect(find.text(S.negativeNet), findsOneWidget);
+    expect(_saveButton(tester).onPressed, isNull);
+  });
+
+  testWidgets('worker form has no price field; owner form has one', (
+    tester,
+  ) async {
+    final (db, _) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    expect(find.byKey(const Key('price')), findsNothing);
+    expect(find.text(S.buyPriceField), findsNothing);
+    await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new');
+    expect(find.byKey(const Key('price')), findsOneWidget);
+  });
+
+  testWidgets('worker save creates a delivery with net 500 kg and no price doc', (
+    tester,
+  ) async {
+    final (db, farmerId) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    await _fillDelivery(tester);
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final docs = (await db.collection('movements').get()).docs;
+    expect(docs, hasLength(1));
+    final m = Movement.fromMap({
+      ...docs.single.data(),
+      'id': docs.single.id,
+      'date': (docs.single['date'] as dynamic).toDate(),
+    });
+    expect(m.kind, MovementKind.delivery);
+    expect(m.netGrams, 500000);
+    expect(m.farmerId, farmerId);
+    expect(m.buyerId, isNotNull);
+    expect(m.createdBy, 'worker1');
+    expect(m.variety, 'دقلة نور');
+    expect((await db.collection('movementPrices').get()).docs, isEmpty);
+  });
+
+  testWidgets('owner save writes the price; next delivery prefills it', (
+    tester,
+  ) async {
+    final (db, farmerId) = await _seeded();
+    await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new');
+    await _fillDelivery(tester);
+    await _type(tester, 'price', '2.5');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final prices = (await db.collection('movementPrices').get()).docs;
+    expect(prices.single['buyPriceMillimesPerKg'], 2500);
+
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/delivery/new?farmerId=$farmerId',
+    );
+    expect(
+      tester.widget<TextField>(find.descendant(
+        of: find.byKey(const Key('price')),
+        matching: find.byType(TextField),
+      )).controller!.text,
+      '2.5',
+    );
+    // Last used tare and factory are prefilled too.
+    expect(find.text('معمل الواحة'), findsOneWidget);
+  });
+
+  testWidgets('save is blocked until farmer, factory and variety are set', (
+    tester,
+  ) async {
+    final (db, _) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    await _type(tester, 'boxes', '10');
+    await _type(tester, 'tare', '2');
+    await _type(tester, 'gross', '520');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect((await db.collection('movements').get()).docs, isEmpty);
+    expect(find.text(S.fieldRequired), findsWidgets);
+  });
+
+  testWidgets('failed save re-enables the form and shows a snackbar', (
+    tester,
+  ) async {
+    final (db, _) = await _seeded();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/delivery/new',
+      overrides: [repoProvider.overrideWith((ref) => _FailingRepo(db))],
+    );
+    await _fillDelivery(tester);
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(S.writeFailed('')), findsOneWidget);
+    expect(_saveButton(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('worker has no edit button on a movement from yesterday', (
+    tester,
+  ) async {
+    final (db, farmerId) = await _seeded();
+    final buyerId = (await db.collection('buyers').get()).docs.single.id;
+    final workerRepo = AgencyRepository(db, 'worker1', seasonId: 's1');
+    Movement delivery(DateTime d) => Movement(
+      id: '',
+      kind: MovementKind.delivery,
+      date: d,
+      seasonId: 's1',
+      farmerId: farmerId,
+      buyerId: buyerId,
+      boxCount: 10,
+      tareGrams: 2000,
+      grossGrams: 520000,
+      variety: 'دقلة نور',
+      createdBy: 'worker1',
+    );
+    await workerRepo.addMovement(
+      delivery(DateTime.now().subtract(const Duration(days: 1))),
+    );
+    await pumpAt(tester, db, uid: 'worker1', location: '/farmers/$farmerId');
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+
+    await workerRepo.addMovement(delivery(DateTime.now()));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.more_vert), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.text(S.fix), findsOneWidget);
+    expect(find.text(S.cancel), findsOneWidget);
+    expect(find.text(S.historyAction), findsNothing);
+  });
+
+  testWidgets('owner fixes a delivery: version 2, new price written', (
+    tester,
+  ) async {
+    final (db, farmerId) = await _seeded();
+    final buyerId = (await db.collection('buyers').get()).docs.single.id;
+    final id = await repoFor(db).addMovement(
+      Movement(
+        id: '',
+        kind: MovementKind.delivery,
+        date: DateTime.now(),
+        seasonId: 's1',
+        farmerId: farmerId,
+        buyerId: buyerId,
+        boxCount: 10,
+        tareGrams: 2000,
+        grossGrams: 520000,
+        variety: 'دقلة نور',
+        createdBy: 'owner1',
+      ),
+      price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2500),
+    );
+    await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new?edit=$id');
+    await _type(tester, 'gross', '600');
+    await _type(tester, 'price', '3');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final doc = await db.doc('movements/$id').get();
+    expect(doc['grossGrams'], 600000);
+    expect(doc['version'], 2);
+    expect((await db.doc('movementPrices/$id').get())['buyPriceMillimesPerKg'], 3000);
+  });
+}
+
+class _FailingRepo extends AgencyRepository {
+  _FailingRepo(FakeFirebaseFirestore db) : super(db, 'worker1', seasonId: 's1');
+  @override
+  Future<String> addMovement(Movement m, {DeliveryPrice? price}) =>
+      throw StateError('boom');
+}

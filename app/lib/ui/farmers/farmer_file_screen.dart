@@ -10,6 +10,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
+import '../movements/movement_actions.dart';
 import '../widgets/call_button.dart';
 import '../widgets/money_text.dart';
 import '../widgets/stat_card.dart';
@@ -45,6 +46,16 @@ class FarmerFileScreen extends ConsumerWidget {
                   !m.isCancelled &&
                   m.kind == MovementKind.delivery &&
                   m.farmerId == farmerId,
+            )
+            .toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
+    final boxMovements =
+        movements
+            .where(
+              (m) =>
+                  m.farmerId == farmerId &&
+                  m.kind != MovementKind.delivery &&
+                  m.kind != MovementKind.shipment,
             )
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date));
@@ -93,6 +104,29 @@ class FarmerFileScreen extends ConsumerWidget {
               ),
             ],
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () =>
+                        context.push('/delivery/new?farmerId=$farmerId'),
+                    child: const Text(S.recordDelivery),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => context.push(
+                      '/boxes/new?kind=${MovementKind.farmerBoxesOut.name}&farmerId=$farmerId',
+                    ),
+                    child: const Text(S.kindFarmerBoxesOut),
+                  ),
+                ),
+              ],
+            ),
+          ),
           SectionCard(
             title: S.deliveriesTitle,
             children: [
@@ -106,6 +140,15 @@ class FarmerFileScreen extends ConsumerWidget {
                     isOwner: isOwner,
                     price: prices[deliveries[i].id],
                   ),
+            ],
+          ),
+          SectionCard(
+            title: S.boxMovementsTitle,
+            children: [
+              if (boxMovements.isEmpty)
+                const Text(S.noBoxMovements, style: _muted)
+              else
+                for (final m in boxMovements) BoxMovementTile(movement: m),
             ],
           ),
           if (isOwner) _AccountCard(farmerId, movements, prices, payments),
@@ -147,10 +190,17 @@ class _DeliveryLines extends StatelessWidget {
           );
     return Column(
       children: [
-        LabelValueRow(
-          label:
-              '${S.deliveryN(index)} · ${formatDayMonth(movement.date)}',
-          value: net == null ? '' : S.netLabel(formatKg(net)),
+        Row(
+          children: [
+            Expanded(
+              child: LabelValueRow(
+                label:
+                    '${S.deliveryN(index)} · ${formatDayMonth(movement.date)}',
+                value: net == null ? '' : S.netLabel(formatKg(net)),
+              ),
+            ),
+            MovementActions(movement: movement),
+          ],
         ),
         if (isOwner)
           Row(
