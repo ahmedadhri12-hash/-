@@ -160,7 +160,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       }
     }
     final categories = {
-      ...settingsA.requireValue.expenseCategories,
+      ...settingsA.requireValue.activeExpenseCategories,
       ?_category,
     }.toList();
     final buyers = buyersA.value ?? const <Buyer>[];

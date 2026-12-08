@@ -245,7 +245,7 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
     final buyer = buyers.where((b) => b.id == _buyerId).firstOrNull;
     _isPerson = buyer?.type == BuyerType.person;
     final varieties = {
-      ...settingsA.requireValue.varieties,
+      ...settingsA.requireValue.activeVarieties,
       for (final l in _lines) ?l.variety,
     }.toList();
     final net = _rawNet;

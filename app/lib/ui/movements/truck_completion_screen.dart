@@ -172,7 +172,7 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
     final diff = agencyNet == null ? null : _totalGrams - agencyNet;
     final varieties = {
       allVarieties,
-      ...settingsA.requireValue.varieties,
+      ...settingsA.requireValue.activeVarieties,
       for (final r in _rows) r.variety,
     }.toList();
 

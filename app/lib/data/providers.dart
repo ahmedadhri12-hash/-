@@ -32,9 +32,10 @@ final authServiceProvider = Provider<AuthService>(
 );
 
 /// Shared so the app-level write-error listener can show SnackBars.
-final scaffoldMessengerKeyProvider = Provider<GlobalKey<ScaffoldMessengerState>>(
-  (_) => GlobalKey<ScaffoldMessengerState>(),
-);
+final scaffoldMessengerKeyProvider =
+    Provider<GlobalKey<ScaffoldMessengerState>>(
+      (_) => GlobalKey<ScaffoldMessengerState>(),
+    );
 
 /// The Firebase Auth user (null = signed out).
 final authUserProvider = StreamProvider<User?>(
@@ -172,6 +173,24 @@ final activeSeasonProvider = StreamProvider<Season?>((ref) {
       });
 });
 
+/// Every season, oldest first (readable by any signed-in user).
+final seasonsProvider = StreamProvider<List<Season>>((ref) {
+  final repo = ref.watch(repoProvider);
+  return repo == null ? Stream.value(const <Season>[]) : repo.seasons();
+});
+
+/// The season that starts right after the active one (null when the active
+/// one is the latest). The season chip covers `[start, next.start)`.
+final nextSeasonProvider = Provider<Season?>((ref) {
+  final active = ref.watch(activeSeasonProvider).value;
+  if (active == null) return null;
+  final seasons = ref.watch(seasonsProvider).value ?? const <Season>[];
+  for (final s in seasons) {
+    if (s.id != active.id && s.startDate.isAfter(active.startDate)) return s;
+  }
+  return null;
+});
+
 /// Failures of write batches, for the app-level SnackBar.
 final writeErrorsProvider = StreamProvider<Object>(
   (ref) => ref.watch(repoProvider)?.writeErrors ?? const Stream.empty(),
@@ -187,7 +206,10 @@ StreamProvider<T> _operational<T>(
   return repo == null ? Stream.value(empty) : stream(repo);
 });
 
-final farmersProvider = _operational<List<Farmer>>(const [], (r) => r.farmers());
+final farmersProvider = _operational<List<Farmer>>(
+  const [],
+  (r) => r.farmers(),
+);
 final buyersProvider = _operational<List<Buyer>>(const [], (r) => r.buyers());
 final numberOwnersProvider = _operational<Map<int, String>>(
   const {},
@@ -236,7 +258,9 @@ final workersProvider = StreamProvider<List<AppUser>>((ref) {
       .snapshots()
       .map(
         (s) =>
-            s.docs.map((d) => AppUser.fromMap({...d.data(), 'uid': d.id})).toList()
+            s.docs
+                .map((d) => AppUser.fromMap({...d.data(), 'uid': d.id}))
+                .toList()
               ..sort((a, b) => a.displayName.compareTo(b.displayName)),
       );
 });

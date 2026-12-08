@@ -285,7 +285,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     ];
     final farmer = farmers.where((f) => f.id == _farmerId).firstOrNull;
     final factory = factories.where((b) => b.id == _factoryId).firstOrNull;
-    final varieties = {...settingsA.requireValue.varieties, ?_variety}.toList();
+    final varieties = {...settingsA.requireValue.activeVarieties, ?_variety}.toList();
     final net = _rawNet;
 
     String? pickErr(Object? v) =>

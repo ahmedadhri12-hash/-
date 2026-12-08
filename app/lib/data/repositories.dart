@@ -619,8 +619,37 @@ class AgencyRepository {
     },
   );
 
-  Future<void> setOverdueDays(int days) =>
-      _amendSettings((_) => {'overdueDays': days});
+  Future<void> setOverdueDays(int days) {
+    if (days < 1) throw ArgumentError.value(days, 'days', 'must be >= 1');
+    return _amendSettings((_) => {'overdueDays': days});
+  }
+
+  Future<void> setAgencyName(String name) =>
+      _amendSettings((_) => {'agencyName': name.trim()});
+
+  /// Hides ([hidden] true) or shows a variety in the pickers; it stays in the
+  /// list so old records keep their name.
+  Future<void> setVarietyHidden(String name, {required bool hidden}) =>
+      _amendSettings(
+        (s) => {'hiddenVarieties': _toggled(s.hiddenVarieties, name, hidden)},
+      );
+
+  Future<void> setExpenseCategoryHidden(String name, {required bool hidden}) =>
+      _amendSettings(
+        (s) => {
+          'hiddenExpenseCategories': _toggled(
+            s.hiddenExpenseCategories,
+            name,
+            hidden,
+          ),
+        },
+      );
+
+  static List<String> _toggled(List<String> list, String name, bool on) => [
+    for (final x in list)
+      if (x != name) x,
+    if (on) name,
+  ];
 
   /// Opens ([pending] true) or closes (false) the self-signup window of a
   /// worker username: a versioned edit of settings/app. Unlike the other
@@ -669,4 +698,43 @@ class AgencyRepository {
     }, seasonIdOverride: id);
     return b.commit();
   }
+
+  /// Starts a new season and makes it the active one: the season doc (version
+  /// 1 + history) and the settings edit (activeSeasonId, version + 1 +
+  /// history) go in ONE batch. Not awaited for the server (offline-first);
+  /// failures surface on [writeErrors]. Returns the new season id.
+  Future<String> startSeason({
+    required String name,
+    required DateTime startDate,
+  }) async {
+    final id = _col(Paths.seasons).doc().id;
+    final b = db.batch();
+    _create(b, Paths.seasons, id, {
+      'name': name,
+      'startDate': Timestamp.fromDate(startDate),
+    }, seasonIdOverride: id);
+    await _amend(Paths.settings, Paths.settingsDocId, {
+      'activeSeasonId': id,
+    }, into: b);
+    _commit(b);
+    return id;
+  }
+
+  /// All seasons, oldest first.
+  Stream<List<Season>> seasons() => _col(Paths.seasons).snapshots().map((s) {
+    final list = <Season>[];
+    for (final d in s.docs) {
+      final data = _read(d.id, d.data());
+      final start = data['startDate'];
+      if (start is! DateTime) continue;
+      list.add(
+        Season(
+          id: d.id,
+          name: (data['name'] as String?) ?? '',
+          startDate: start,
+        ),
+      );
+    }
+    return list..sort((a, b) => a.startDate.compareTo(b.startDate));
+  });
 }

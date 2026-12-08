@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../domain/accounts.dart';
 import '../../domain/models.dart';
 import '../../export/excel_export.dart';
 import '../../export/receipt_pdf.dart';
@@ -15,6 +16,12 @@ void _fail(BuildContext context, Object e) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(S.exportFailed(describeWriteError(e)))),
   );
+}
+
+/// The owner-set agency name, or the app's default.
+String _agencyName(WidgetRef ref) {
+  final name = ref.read(sessionProvider).settings?.agencyName ?? '';
+  return name.isEmpty ? S.appTitle : name;
 }
 
 String _stamp(DateTime d) =>
@@ -69,7 +76,7 @@ Future<void> shareDeliveryReceipt(
       m: m,
       price: price,
       includeMoney: includeMoney,
-      agencyName: S.appTitle,
+      agencyName: _agencyName(ref),
       deliveryIndex: index < 0 ? null : index + 1,
     );
     await share(
@@ -130,6 +137,11 @@ Future<void> exportBuyerExcel(
 
 Future<void> exportSeasonExcel(BuildContext context, WidgetRef ref) async {
   final share = ref.read(shareFileProvider);
+  final active = ref.read(activeSeasonProvider).value;
+  final range = DateRange.season(
+    active ?? Season(id: '', name: '', startDate: DateTime(2000)),
+    ref.read(nextSeasonProvider),
+  );
   try {
     final bytes = await exportSeason(
       farmers: ref.read(farmersProvider).value ?? const [],
@@ -138,7 +150,12 @@ Future<void> exportSeasonExcel(BuildContext context, WidgetRef ref) async {
       deliveryPrices: ref.read(deliveryPricesProvider).value ?? const {},
       shipmentPrices: ref.read(shipmentPricesProvider).value ?? const {},
       payments: ref.read(paymentsProvider).value ?? const [],
-      expenses: ref.read(expensesProvider).value ?? const [],
+      // Expenses are flows: only this season's. Farmer/buyer accounts stay
+      // all-time (debts and balances carry across seasons).
+      expenses: [
+        for (final e in ref.read(expensesProvider).value ?? const <Expense>[])
+          if (range.contains(e.date)) e,
+      ],
     );
     final season = ref.read(activeSeasonProvider).value?.name ?? 'season';
     await share(bytes: bytes, fileName: '$season.xlsx', mimeType: xlsxMime);

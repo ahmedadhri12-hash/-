@@ -36,6 +36,27 @@ class S {
   static const paymentsTitle = 'الدفوعات';
   static const settingsTitle = 'الإعدادات';
 
+  // Settings
+  static const aboutSection = 'حول التطبيق';
+  static const seasonSection = 'المواسم';
+  static const currentSeason = 'الموسم الحالي';
+  static const startNewSeason = 'ابدا موسم جديد';
+  static const seasonNameLabel = 'اسم الموسم';
+  static const seasonStartLabel = 'تاريخ البداية';
+  static String startSeasonConfirm(String name, String date) =>
+      'الموسم الجديد يبدا من $date ($name). الصناديق والديون تكمّل كيما هي، '
+      'والحساب الجديد يتسجّل في الموسم الجديد. تأكّد؟';
+  static const agencyNameLabel = 'اسم الوكالة';
+  static const overdueDaysLabel = 'أيام تأخّر الصناديق';
+  static const overdueDaysInvalid = 'عدد صحيح من 1 وفوق';
+  static const varietiesSection = 'أنواع التمر';
+  static const expenseCategoriesSection = 'أصناف المصاريف';
+  static const addItem = 'زيد';
+  static const newItemLabel = 'جديد';
+  static const hideItem = 'خبّي';
+  static const showItem = 'رجّع';
+  static const hiddenItem = 'مخبّي';
+
   // Workers
   static const workersSection = 'العملة';
   static const addWorker = 'زيد عامل';

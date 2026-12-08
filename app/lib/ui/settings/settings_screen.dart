@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,9 +7,13 @@ import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../../strings.dart';
 import '../../theme.dart';
+import '../export/export_actions.dart';
+import '../format.dart';
+import '../founder_credit.dart';
+import '../widgets/date_field.dart';
 
-/// Settings. Only the workers section exists so far (owner only); the other
-/// sections arrive with later tasks.
+/// Settings. The owner gets seasons, agency name, overdue days, the pickers'
+/// lists and workers; everyone gets About and sign out.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -19,10 +24,451 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text(S.settingsTitle)),
       body: ListView(
         padding: const EdgeInsets.all(12),
-        children: [if (isOwner) const WorkersSection()],
+        children: [
+          if (isOwner) ...const [
+            _SeasonSection(),
+            _AgencySection(),
+            _ListSection.varieties(),
+            _ListSection.categories(),
+            WorkersSection(),
+          ],
+          const _AboutSection(),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.logout),
+            label: const Text(S.signOut),
+            onPressed: () => ref.read(authServiceProvider).signOut(),
+          ),
+        ],
       ),
     );
   }
+}
+
+TextStyle? _sectionTitle(BuildContext context) =>
+    Theme.of(context).textTheme.titleLarge
+        ?.copyWith(fontWeight: FontWeight.w800);
+
+void _saveFailed(BuildContext context, Object e) {
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(S.writeFailed(describeWriteError(e)))));
+}
+
+AppSettings _settings(WidgetRef ref) =>
+    ref.watch(sessionProvider.select((s) => s.settings)) ?? const AppSettings();
+
+class _AboutSection extends StatelessWidget {
+  const _AboutSection();
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(S.aboutSection, style: _sectionTitle(context)),
+          const SizedBox(height: 12),
+          const FounderCredit(),
+        ],
+      ),
+    ),
+  );
+}
+
+class _SeasonSection extends ConsumerWidget {
+  const _SeasonSection();
+
+  Future<void> _start(BuildContext context, WidgetRef ref) async {
+    final repo = ref.read(repoProvider);
+    if (repo == null) return;
+    final picked = await showDialog<(String, DateTime)>(
+      context: context,
+      builder: (_) => const _NewSeasonDialog(),
+    );
+    if (picked == null || !context.mounted) return;
+    final (name, startDate) = picked;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(S.startNewSeason),
+        content: Text(
+          S.startSeasonConfirm(
+            name,
+            '${formatDayMonth(startDate)}/${startDate.year}',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(S.startNewSeason),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await repo.startSeason(name: name, startDate: startDate);
+    } catch (e) {
+      if (context.mounted) _saveFailed(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final season = ref.watch(activeSeasonProvider).value;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(S.seasonSection, style: _sectionTitle(context)),
+            if (season != null && season.name.isNotEmpty)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(S.currentSeason),
+                subtitle: Text(
+                  '${season.name} · '
+                  '${formatDayMonth(season.startDate)}/${season.startDate.year}',
+                ),
+              ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () => _start(context, ref),
+              child: const Text(S.startNewSeason),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.table_chart),
+              label: const Text(S.exportExcel),
+              onPressed: () => exportSeasonExcel(context, ref),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NewSeasonDialog extends StatefulWidget {
+  const _NewSeasonDialog();
+
+  @override
+  State<_NewSeasonDialog> createState() => _NewSeasonDialogState();
+}
+
+class _NewSeasonDialogState extends State<_NewSeasonDialog> {
+  final _name = TextEditingController(text: S.seasonName(DateTime.now().year));
+  DateTime _start = DateTime.now();
+  bool _showError = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _showError = true);
+      return;
+    }
+    Navigator.pop(context, (
+      name,
+      DateTime(_start.year, _start.month, _start.day),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text(S.startNewSeason),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('seasonName'),
+            controller: _name,
+            decoration: InputDecoration(
+              labelText: S.seasonNameLabel,
+              errorText: _showError ? S.fieldRequired : null,
+            ),
+          ),
+          const SizedBox(height: 12),
+          DateField(
+            label: S.seasonStartLabel,
+            value: _start,
+            onChanged: (d) => setState(() => _start = d),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text(S.cancel),
+      ),
+      FilledButton(onPressed: _submit, child: const Text(S.save)),
+    ],
+  );
+}
+
+/// A text field with its own save button.
+class _SaveRow extends StatefulWidget {
+  const _SaveRow({
+    required this.fieldKey,
+    required this.saveKey,
+    required this.label,
+    required this.initial,
+    required this.onSave,
+    this.numeric = false,
+    this.validate,
+  });
+
+  final Key fieldKey;
+  final Key saveKey;
+  final String label;
+  final String initial;
+  final bool numeric;
+
+  /// Error text, or null when [value] is fine.
+  final String? Function(String value)? validate;
+  final Future<void> Function(String value) onSave;
+
+  @override
+  State<_SaveRow> createState() => _SaveRowState();
+}
+
+class _SaveRowState extends State<_SaveRow> {
+  late final _c = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final err = widget.validate?.call(_c.text.trim());
+    setState(() => _error = err);
+    if (err != null) return;
+    try {
+      await widget.onSave(_c.text.trim());
+    } catch (e) {
+      if (mounted) _saveFailed(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: TextField(
+            key: widget.fieldKey,
+            controller: _c,
+            keyboardType: widget.numeric ? TextInputType.number : null,
+            inputFormatters: widget.numeric
+                ? [FilteringTextInputFormatter.digitsOnly]
+                : null,
+            decoration: InputDecoration(
+              labelText: widget.label,
+              errorText: _error,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: FilledButton(
+            key: widget.saveKey,
+            onPressed: _save,
+            child: const Text(S.save),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _AgencySection extends ConsumerWidget {
+  const _AgencySection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = _settings(ref);
+    final repo = ref.read(repoProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SaveRow(
+              fieldKey: const Key('agencyName'),
+              saveKey: const Key('saveAgencyName'),
+              label: S.agencyNameLabel,
+              initial: settings.agencyName,
+              onSave: (v) => repo!.setAgencyName(v),
+            ),
+            _SaveRow(
+              fieldKey: const Key('overdueDays'),
+              saveKey: const Key('saveOverdueDays'),
+              label: S.overdueDaysLabel,
+              initial: '${settings.overdueDays}',
+              numeric: true,
+              validate: (v) =>
+                  (int.tryParse(v) ?? 0) >= 1 ? null : S.overdueDaysInvalid,
+              onSave: (v) => repo!.setOverdueDays(int.parse(v)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Varieties or expense categories: add only; hide/show instead of removing.
+class _ListSection extends ConsumerWidget {
+  const _ListSection.varieties()
+    : title = S.varietiesSection,
+      keySuffix = 'Variety';
+  const _ListSection.categories()
+    : title = S.expenseCategoriesSection,
+      keySuffix = 'Category';
+
+  final String title;
+  final String keySuffix;
+
+  bool get _isVariety => keySuffix == 'Variety';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = _settings(ref);
+    final repo = ref.read(repoProvider);
+    final items = _isVariety ? settings.varieties : settings.expenseCategories;
+    final hidden = _isVariety
+        ? settings.hiddenVarieties
+        : settings.hiddenExpenseCategories;
+
+    Future<void> run(Future<void> Function() write) async {
+      try {
+        await write();
+      } catch (e) {
+        if (context.mounted) _saveFailed(context, e);
+      }
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: _sectionTitle(context)),
+            for (final item in items)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  item,
+                  style: hidden.contains(item)
+                      ? const TextStyle(color: AppColors.muted)
+                      : null,
+                ),
+                subtitle: hidden.contains(item)
+                    ? const Text(S.hiddenItem)
+                    : null,
+                trailing: TextButton(
+                  key: Key('toggle$keySuffix-$item'),
+                  onPressed: () => run(
+                    () => _isVariety
+                        ? repo!.setVarietyHidden(
+                            item,
+                            hidden: !hidden.contains(item),
+                          )
+                        : repo!.setExpenseCategoryHidden(
+                            item,
+                            hidden: !hidden.contains(item),
+                          ),
+                  ),
+                  child: Text(hidden.contains(item) ? S.showItem : S.hideItem),
+                ),
+              ),
+            _AddItemRow(
+              fieldKey: Key('new$keySuffix'),
+              addKey: Key('add$keySuffix'),
+              onAdd: (v) => run(
+                () => _isVariety
+                    ? repo!.addVariety(v)
+                    : repo!.addExpenseCategory(v),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddItemRow extends StatefulWidget {
+  const _AddItemRow({
+    required this.fieldKey,
+    required this.addKey,
+    required this.onAdd,
+  });
+
+  final Key fieldKey;
+  final Key addKey;
+  final Future<void> Function(String value) onAdd;
+
+  @override
+  State<_AddItemRow> createState() => _AddItemRowState();
+}
+
+class _AddItemRowState extends State<_AddItemRow> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final v = _c.text.trim();
+    if (v.isEmpty) return;
+    _c.clear();
+    await widget.onAdd(v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: TextField(
+          key: widget.fieldKey,
+          controller: _c,
+          decoration: const InputDecoration(labelText: S.newItemLabel),
+        ),
+      ),
+      const SizedBox(width: 8),
+      FilledButton(
+        key: widget.addKey,
+        onPressed: _add,
+        child: const Text(S.addItem),
+      ),
+    ],
+  );
 }
 
 class WorkersSection extends ConsumerWidget {
@@ -70,9 +516,8 @@ class WorkersSection extends ConsumerWidget {
           children: [
             Text(
               S.workersSection,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             if (workers.isEmpty)
               const Padding(
