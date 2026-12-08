@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../../strings.dart';
 import '../../theme.dart';
+import '../export/export_actions.dart';
 import '../format.dart';
 
 String kindLabel(MovementKind k) => switch (k) {
@@ -82,7 +83,8 @@ class MovementActions extends ConsumerWidget {
       uid: uid,
       now: DateTime.now(),
     );
-    if (!canModify && !isOwner) return const SizedBox.shrink();
+    final canShare = movement.kind == MovementKind.delivery;
+    if (!canModify && !isOwner && !canShare) return const SizedBox.shrink();
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
       onSelected: (v) async {
@@ -95,12 +97,16 @@ class MovementActions extends ConsumerWidget {
             }
           case 'history':
             context.push('/movements/${movement.id}/history');
+          case 'receipt':
+            await shareDeliveryReceipt(context, ref, movement);
         }
       },
       itemBuilder: (_) => [
         if (canModify) const PopupMenuItem(value: 'fix', child: Text(S.fix)),
         if (canModify)
           const PopupMenuItem(value: 'cancel', child: Text(S.cancel)),
+        if (canShare)
+          const PopupMenuItem(value: 'receipt', child: Text(S.shareReceipt)),
         if (isOwner)
           const PopupMenuItem(value: 'history', child: Text(S.historyAction)),
       ],

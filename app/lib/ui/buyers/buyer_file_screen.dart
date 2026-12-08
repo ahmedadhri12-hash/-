@@ -8,6 +8,7 @@ import '../../domain/models.dart';
 import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
+import '../export/export_actions.dart';
 import '../format.dart';
 import '../money/money_actions.dart';
 import '../movements/movement_actions.dart';
@@ -82,6 +83,10 @@ class BuyerFileScreen extends ConsumerWidget {
               context.canPop() ? context.pop() : context.go('/buyers'),
         ),
         actions: [
+          if (isOwner)
+            ExcelExportButton(
+              onPressed: () => exportBuyerExcel(context, ref, buyer),
+            ),
           if (isOwner)
             IconButton(
               icon: const Icon(Icons.edit),

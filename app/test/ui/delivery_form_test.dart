@@ -213,15 +213,24 @@ void main() {
       'createdAt': Timestamp.fromDate(yesterday),
     });
     await pumpAt(tester, db, uid: 'worker1', location: '/farmers/$farmerId');
-    expect(find.byIcon(Icons.more_vert), findsNothing);
-
-    await workerRepo.addMovement(delivery(DateTime.now()));
-    await tester.pumpAndSettle();
+    // Yesterday's delivery: only the receipt share, no تصليح / إلغاء.
     expect(find.byIcon(Icons.more_vert), findsOneWidget);
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
+    expect(find.text(S.shareReceipt), findsOneWidget);
+    expect(find.text(S.fix), findsNothing);
+    expect(find.text(S.cancel), findsNothing);
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pumpAndSettle();
+
+    await workerRepo.addMovement(delivery(DateTime.now()));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.more_vert), findsNWidgets(2));
+    await tester.tap(find.byIcon(Icons.more_vert).last);
+    await tester.pumpAndSettle();
     expect(find.text(S.fix), findsOneWidget);
     expect(find.text(S.cancel), findsOneWidget);
+    expect(find.text(S.shareReceipt), findsOneWidget);
     expect(find.text(S.historyAction), findsNothing);
   });
 

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../../strings.dart';
+import '../export/export_actions.dart';
 import '../widgets/money_text.dart';
 import '../widgets/stat_card.dart';
 import 'money_actions.dart';
@@ -32,6 +33,9 @@ class ExpensesScreen extends ConsumerWidget {
         leading: BackButton(
           onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
+        actions: [
+          ExcelExportButton(onPressed: () => exportSeasonExcel(context, ref)),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/money/expenses/new'),

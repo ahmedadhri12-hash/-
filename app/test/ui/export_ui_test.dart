@@ -1,0 +1,189 @@
+import 'dart:typed_data';
+
+import 'package:date_agency/domain/models.dart';
+import 'package:date_agency/export/share_file.dart';
+import 'package:date_agency/strings.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'ui_harness.dart';
+
+class _Shared {
+  Uint8List? bytes;
+  String? fileName;
+  String? mime;
+  int count = 0;
+
+  Future<void> call({
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    this.bytes = bytes;
+    this.fileName = fileName;
+    mime = mimeType;
+    count++;
+  }
+}
+
+Future<(FakeFirebaseFirestore, String, String)> _seeded() async {
+  final db = FakeFirebaseFirestore();
+  await seedUsers(db);
+  final repo = repoFor(db);
+  final farmerId = await repo.addFarmer(number: 17, name: 'محمد', phone: '');
+  final buyerId = await repo.addBuyer(
+    const Buyer(id: '', type: BuyerType.factory, name: 'معمل الواحة'),
+  );
+  await repo.addMovement(
+    Movement(
+      id: '',
+      kind: MovementKind.delivery,
+      date: DateTime(2026, 12, 5),
+      seasonId: 's1',
+      farmerId: farmerId,
+      buyerId: buyerId,
+      boxCount: 25,
+      tareGrams: 2000,
+      grossGrams: 550000,
+      variety: 'دقلة نور',
+      createdBy: 'owner1',
+    ),
+    price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2500),
+  );
+  return (db, farmerId, buyerId);
+}
+
+/// Lets real async work (asset loading, file generation) finish.
+Future<void> _until(WidgetTester tester, bool Function() done) async {
+  await tester.runAsync(() async {
+    for (var i = 0; i < 100 && !done(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  });
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('worker shares a receipt straight away, without a money choice', (
+    tester,
+  ) async {
+    final (db, farmerId, _) = await _seeded();
+    final shared = _Shared();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/farmers/$farmerId',
+      overrides: [shareFileProvider.overrideWithValue(shared.call)],
+    );
+    expect(find.byIcon(Icons.table_chart), findsNothing);
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    expect(find.text(S.historyAction), findsNothing);
+    await tester.tap(find.text(S.shareReceipt));
+    await tester.pump();
+    await _until(tester, () => shared.count > 0);
+    expect(find.text(S.receiptWithPrice), findsNothing);
+    expect(shared.mime, pdfMime);
+    expect(shared.fileName, endsWith('.pdf'));
+    expect(String.fromCharCodes(shared.bytes!.sublist(0, 5)), '%PDF-');
+  });
+
+  testWidgets('owner chooses with or without price before sharing', (
+    tester,
+  ) async {
+    final (db, farmerId, _) = await _seeded();
+    final shared = _Shared();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/farmers/$farmerId',
+      overrides: [shareFileProvider.overrideWithValue(shared.call)],
+    );
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.shareReceipt));
+    await tester.pumpAndSettle();
+    expect(find.text(S.receiptWithPrice), findsOneWidget);
+    expect(find.text(S.receiptWithoutPrice), findsOneWidget);
+    await tester.tap(find.text(S.receiptWithoutPrice));
+    await tester.pump();
+    await _until(tester, () => shared.count > 0);
+    expect(shared.count, 1);
+    expect(shared.mime, pdfMime);
+  });
+
+  testWidgets('owner exports farmer and buyer accounts to xlsx', (
+    tester,
+  ) async {
+    final (db, farmerId, buyerId) = await _seeded();
+    final shared = _Shared();
+    final overrides = [shareFileProvider.overrideWithValue(shared.call)];
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/farmers/$farmerId',
+      overrides: overrides,
+    );
+    await tester.tap(find.byIcon(Icons.table_chart));
+    await _until(tester, () => shared.count > 0);
+    expect(shared.mime, xlsxMime);
+    expect(shared.fileName, endsWith('.xlsx'));
+
+    final c = await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/buyers/$buyerId',
+      overrides: overrides,
+    );
+    expect(c, isNotNull);
+    await tester.tap(find.byIcon(Icons.table_chart));
+    await _until(tester, () => shared.count > 1);
+    expect(shared.count, 2);
+  });
+
+  testWidgets('owner exports the season from the expenses screen', (
+    tester,
+  ) async {
+    final (db, _, _) = await _seeded();
+    final shared = _Shared();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/money/expenses',
+      overrides: [shareFileProvider.overrideWithValue(shared.call)],
+    );
+    await tester.tap(find.byIcon(Icons.table_chart));
+    await _until(tester, () => shared.count > 0);
+    expect(shared.mime, xlsxMime);
+  });
+
+  testWidgets('a failing share shows an error SnackBar', (tester) async {
+    final (db, farmerId, _) = await _seeded();
+    var attempted = false;
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/farmers/$farmerId',
+      overrides: [
+        shareFileProvider.overrideWithValue(({
+          required bytes,
+          required fileName,
+          required mimeType,
+        }) async {
+          attempted = true;
+          throw StateError('boom');
+        }),
+      ],
+    );
+    await tester.tap(find.byIcon(Icons.table_chart));
+    await _until(tester, () => attempted);
+    expect(find.textContaining('ما تصدّرش'), findsOneWidget);
+  });
+}
