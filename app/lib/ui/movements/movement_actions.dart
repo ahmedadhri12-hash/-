@@ -27,7 +27,9 @@ String kindLabel(MovementKind k) => switch (k) {
   return (t.year, t.month, t.day);
 }
 
-/// Owner: any active movement. Worker: own movements of the same Tunisia day.
+/// Owner: any active movement. Worker: own movements created on the same
+/// Tunisia day, by the server createdAt like the rules (date only while
+/// createdAt is still pending).
 bool canModifyMovement(
   Movement m, {
   required bool isOwner,
@@ -36,7 +38,8 @@ bool canModifyMovement(
 }) {
   if (m.isCancelled) return false;
   if (isOwner) return true;
-  return m.createdBy == uid && tunisiaDay(m.date) == tunisiaDay(now);
+  return m.createdBy == uid &&
+      tunisiaDay(m.createdAt ?? m.date) == tunisiaDay(now);
 }
 
 /// Most recently used factory (box owner) among the movements, or null.

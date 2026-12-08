@@ -130,12 +130,13 @@ class _BoxMovementFormScreenState extends ConsumerState<BoxMovementFormScreen> {
     }
     if (!_boxKinds.contains(widget.kind) ||
         (existing != null &&
-            !canModifyMovement(
-              existing,
-              isOwner: isOwner,
-              uid: uid,
-              now: DateTime.now(),
-            ))) {
+            (existing.kind != widget.kind ||
+                !canModifyMovement(
+                  existing,
+                  isOwner: isOwner,
+                  uid: uid,
+                  now: DateTime.now(),
+                )))) {
       return Scaffold(
         appBar: AppBar(title: title),
         body: const Center(child: Text(S.movementNotAllowed)),

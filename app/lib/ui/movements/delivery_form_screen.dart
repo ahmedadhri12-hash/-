@@ -71,7 +71,8 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     return b == null || t == null || g == null ? null : g - b * t;
   }
 
-  bool get _negative => (_rawNet ?? 0) < 0;
+  /// Net must be positive: zero (or negative) is blocked with [S.negativeNet].
+  bool get _negative => _rawNet != null && _rawNet! <= 0;
 
   /// Price the farmer got last time (owner only; the map is empty otherwise).
   int? _lastPriceFor(
@@ -254,12 +255,13 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
       );
     }
     if (existing != null &&
-        !canModifyMovement(
-          existing,
-          isOwner: isOwner,
-          uid: uid,
-          now: DateTime.now(),
-        )) {
+        (existing.kind != MovementKind.delivery ||
+            !canModifyMovement(
+              existing,
+              isOwner: isOwner,
+              uid: uid,
+              now: DateTime.now(),
+            ))) {
       return Scaffold(
         appBar: AppBar(title: title),
         body: const Center(child: Text(S.movementNotAllowed)),
@@ -426,9 +428,9 @@ class _NetCard extends StatelessWidget {
         child: Column(
           children: [
             StatCard(
-              value: net == null || net! < 0 ? '—' : formatKg(net!),
+              value: net == null || net! <= 0 ? '—' : formatKg(net!),
               label: S.netShort,
-              color: net != null && net! < 0
+              color: net != null && net! <= 0
                   ? AppColors.negative
                   : AppColors.primary,
             ),

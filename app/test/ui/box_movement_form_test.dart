@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ui_harness.dart';
 
-Future<(FakeFirebaseFirestore, String farmerId, String factoryId)> _seeded() async {
+Future<(FakeFirebaseFirestore, String farmerId, String factoryId)>
+_seeded() async {
   final db = FakeFirebaseFirestore();
   await seedUsers(db);
   final repo = repoFor(db);
@@ -33,7 +34,8 @@ void main() {
   // Tall surface so the whole form is on screen.
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
-    final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
     view.physicalSize = const Size(800, 2400);
     view.devicePixelRatio = 1;
     addTearDown(view.resetPhysicalSize);
@@ -117,56 +119,94 @@ void main() {
     expect(m['buyerId'], factory);
   });
 
-  testWidgets('owner fixes then cancels a box movement; history lists versions', (
-    tester,
-  ) async {
-    final (db, farmerId, factory) = await _seeded();
-    final id = await repoFor(db).addMovement(
-      Movement(
-        id: '',
-        kind: MovementKind.farmerBoxesOut,
-        date: DateTime.now(),
-        seasonId: 's1',
-        farmerId: farmerId,
-        buyerId: factory,
-        boxCount: 20,
-        createdBy: 'owner1',
-      ),
-    );
-    await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$farmerId');
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.fix));
-    await tester.pumpAndSettle();
-    await _type(tester, 'boxes', '25');
-    await tester.tap(find.text(S.save));
-    await tester.pumpAndSettle();
-    expect((await db.doc('movements/$id').get())['boxCount'], 25);
+  testWidgets(
+    'owner fixes then cancels a box movement; history lists versions',
+    (tester) async {
+      final (db, farmerId, factory) = await _seeded();
+      final id = await repoFor(db).addMovement(
+        Movement(
+          id: '',
+          kind: MovementKind.farmerBoxesOut,
+          date: DateTime.now(),
+          seasonId: 's1',
+          farmerId: farmerId,
+          buyerId: factory,
+          boxCount: 20,
+          createdBy: 'owner1',
+        ),
+      );
+      await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$farmerId');
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.fix));
+      await tester.pumpAndSettle();
+      await _type(tester, 'boxes', '25');
+      await tester.tap(find.text(S.save));
+      await tester.pumpAndSettle();
+      expect((await db.doc('movements/$id').get())['boxCount'], 25);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.cancel));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.yes));
-    await tester.pumpAndSettle();
-    final doc = await db.doc('movements/$id').get();
-    expect(doc['status'], 'cancelled');
-    expect(doc['version'], 3);
-    // Still listed, tagged as cancelled.
-    expect(find.textContaining(S.cancelledTag), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.cancel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.yes));
+      await tester.pumpAndSettle();
+      final doc = await db.doc('movements/$id').get();
+      expect(doc['status'], 'cancelled');
+      expect(doc['version'], 3);
+      // Still listed, tagged as cancelled.
+      expect(find.textContaining(S.cancelledTag), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(S.historyAction));
-    await tester.pumpAndSettle();
-    expect(find.text(S.versionN(1)), findsOneWidget);
-    expect(find.text(S.versionN(2)), findsOneWidget);
-    expect(find.text(S.versionN(3)), findsOneWidget);
-  });
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.historyAction));
+      await tester.pumpAndSettle();
+      expect(find.text(S.versionN(1)), findsOneWidget);
+      expect(find.text(S.versionN(2)), findsOneWidget);
+      expect(find.text(S.versionN(3)), findsOneWidget);
+    },
+  );
 
   testWidgets('worker cannot reach the history route', (tester) async {
     final (db, _, _) = await _seeded();
     await pumpAt(tester, db, uid: 'worker1', location: '/movements/x/history');
     expect(find.text(S.historyTitle), findsNothing);
+  });
+
+  testWidgets('box form refuses a delivery id and a different kind', (
+    tester,
+  ) async {
+    final (db, farmerId, factory) = await _seeded();
+    final repo = repoFor(db);
+    Future<String> add(MovementKind k) => repo.addMovement(
+      Movement(
+        id: '',
+        kind: k,
+        date: DateTime.now(),
+        seasonId: 's1',
+        farmerId: farmerId,
+        buyerId: factory,
+        boxCount: 5,
+        tareGrams: k == MovementKind.delivery ? 2000 : null,
+        grossGrams: k == MovementKind.delivery ? 50000 : null,
+        createdBy: 'owner1',
+      ),
+    );
+    final d = await add(MovementKind.delivery);
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/boxes/new?kind=factoryBoxesIn&edit=$d',
+    );
+    expect(find.text(S.movementNotAllowed), findsOneWidget);
+    final b = await add(MovementKind.farmerBoxesOut);
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/boxes/new?kind=boxesLost&edit=$b',
+    );
+    expect(find.text(S.movementNotAllowed), findsOneWidget);
   });
 }

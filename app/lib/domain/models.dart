@@ -156,6 +156,10 @@ class Movement {
   final String createdBy;
   final int version;
 
+  /// Server creation time, read-only: never part of [toMap], so edits cannot
+  /// write it. Null while the create is still pending (offline).
+  final DateTime? createdAt;
+
   const Movement({
     required this.id,
     required this.kind,
@@ -173,6 +177,7 @@ class Movement {
     this.status = 'active',
     required this.createdBy,
     this.version = 1,
+    this.createdAt,
   });
 
   bool get isCancelled => status == 'cancelled';
@@ -210,6 +215,7 @@ class Movement {
         status: (m['status'] as String?) ?? 'active',
         createdBy: m['createdBy'] as String,
         version: (m['version'] as int?) ?? 1,
+        createdAt: m['createdAt'] as DateTime?,
       );
 
   Map<String, dynamic> toMap() => {

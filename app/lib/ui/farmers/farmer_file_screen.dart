@@ -42,10 +42,7 @@ class FarmerFileScreen extends ConsumerWidget {
     final deliveries =
         movements
             .where(
-              (m) =>
-                  !m.isCancelled &&
-                  m.kind == MovementKind.delivery &&
-                  m.farmerId == farmerId,
+              (m) => m.kind == MovementKind.delivery && m.farmerId == farmerId,
             )
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date));
@@ -71,7 +68,8 @@ class FarmerFileScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(S.farmerHeader(farmer.number, farmer.name)),
         leading: BackButton(
-          onPressed: () => context.canPop() ? context.pop() : context.go('/farmers'),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/farmers'),
         ),
         actions: [
           if (isOwner)
@@ -196,13 +194,20 @@ class _DeliveryLines extends StatelessWidget {
               child: LabelValueRow(
                 label:
                     '${S.deliveryN(index)} · ${formatDayMonth(movement.date)}',
-                value: net == null ? '' : S.netLabel(formatKg(net)),
+                value: movement.isCancelled
+                    ? S.cancelledTag
+                    : net == null
+                    ? ''
+                    : S.netLabel(formatKg(net)),
+                valueColor: movement.isCancelled
+                    ? AppColors.negative
+                    : AppColors.ink,
               ),
             ),
             MovementActions(movement: movement),
           ],
         ),
-        if (isOwner)
+        if (isOwner && !movement.isCancelled)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -243,7 +248,10 @@ class _AccountCard extends StatelessWidget {
     return SectionCard(
       title: S.accountTitle,
       children: [
-        LabelValueRow(label: S.accountTotal, value: formatMoney(a.valueMillimes)),
+        LabelValueRow(
+          label: S.accountTotal,
+          value: formatMoney(a.valueMillimes),
+        ),
         LabelValueRow(
           label: S.accountPaid,
           value: formatMoney(a.paidMillimes),

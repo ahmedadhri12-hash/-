@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:date_agency/data/providers.dart';
 import 'package:date_agency/data/repositories.dart';
 import 'package:date_agency/domain/models.dart';
 import 'package:date_agency/strings.dart';
+import 'package:date_agency/ui/movements/movement_actions.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,10 +46,13 @@ FilledButton _saveButton(WidgetTester t) =>
     t.widget<FilledButton>(find.widgetWithText(FilledButton, S.save));
 
 void main() {
+  windowTests();
+  kindAndNetTests();
   // Tall surface so the whole form is on screen.
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
-    final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
     view.physicalSize = const Size(800, 2400);
     view.devicePixelRatio = 1;
     addTearDown(view.resetPhysicalSize);
@@ -67,7 +72,9 @@ void main() {
     expect(find.text(S.negativeNet), findsNothing);
   });
 
-  testWidgets('negative net disables save and shows the message', (tester) async {
+  testWidgets('negative net disables save and shows the message', (
+    tester,
+  ) async {
     final (db, _) = await _seeded();
     await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
     await _type(tester, 'gross', '10');
@@ -88,29 +95,31 @@ void main() {
     expect(find.byKey(const Key('price')), findsOneWidget);
   });
 
-  testWidgets('worker save creates a delivery with net 500 kg and no price doc', (
-    tester,
-  ) async {
-    final (db, farmerId) = await _seeded();
-    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
-    await _fillDelivery(tester);
-    await tester.tap(find.text(S.save));
-    await tester.pumpAndSettle();
-    final docs = (await db.collection('movements').get()).docs;
-    expect(docs, hasLength(1));
-    final m = Movement.fromMap({
-      ...docs.single.data(),
-      'id': docs.single.id,
-      'date': (docs.single['date'] as dynamic).toDate(),
-    });
-    expect(m.kind, MovementKind.delivery);
-    expect(m.netGrams, 500000);
-    expect(m.farmerId, farmerId);
-    expect(m.buyerId, isNotNull);
-    expect(m.createdBy, 'worker1');
-    expect(m.variety, 'دقلة نور');
-    expect((await db.collection('movementPrices').get()).docs, isEmpty);
-  });
+  testWidgets(
+    'worker save creates a delivery with net 500 kg and no price doc',
+    (tester) async {
+      final (db, farmerId) = await _seeded();
+      await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+      await _fillDelivery(tester);
+      await tester.tap(find.text(S.save));
+      await tester.pumpAndSettle();
+      final docs = (await db.collection('movements').get()).docs;
+      expect(docs, hasLength(1));
+      final m = Movement.fromMap({
+        ...docs.single.data(),
+        'id': docs.single.id,
+        'date': (docs.single['date'] as dynamic).toDate(),
+        'createdAt': null,
+      });
+      expect(m.kind, MovementKind.delivery);
+      expect(m.netGrams, 500000);
+      expect(m.farmerId, farmerId);
+      expect(m.buyerId, isNotNull);
+      expect(m.createdBy, 'worker1');
+      expect(m.variety, 'دقلة نور');
+      expect((await db.collection('movementPrices').get()).docs, isEmpty);
+    },
+  );
 
   testWidgets('owner save writes the price; next delivery prefills it', (
     tester,
@@ -131,10 +140,15 @@ void main() {
       location: '/delivery/new?farmerId=$farmerId',
     );
     expect(
-      tester.widget<TextField>(find.descendant(
-        of: find.byKey(const Key('price')),
-        matching: find.byType(TextField),
-      )).controller!.text,
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('price')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .controller!
+          .text,
       '2.5',
     );
     // Last used tare and factory are prefilled too.
@@ -192,9 +206,12 @@ void main() {
       variety: 'دقلة نور',
       createdBy: 'worker1',
     );
-    await workerRepo.addMovement(
-      delivery(DateTime.now().subtract(const Duration(days: 1))),
-    );
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final oldId = await workerRepo.addMovement(delivery(yesterday));
+    // The window follows the server createdAt: make it yesterday's too.
+    await db.doc('movements/$oldId').update({
+      'createdAt': Timestamp.fromDate(yesterday),
+    });
     await pumpAt(tester, db, uid: 'worker1', location: '/farmers/$farmerId');
     expect(find.byIcon(Icons.more_vert), findsNothing);
 
@@ -237,7 +254,10 @@ void main() {
     final doc = await db.doc('movements/$id').get();
     expect(doc['grossGrams'], 600000);
     expect(doc['version'], 2);
-    expect((await db.doc('movementPrices/$id').get())['buyPriceMillimesPerKg'], 3000);
+    expect(
+      (await db.doc('movementPrices/$id').get())['buyPriceMillimesPerKg'],
+      3000,
+    );
   });
 }
 
@@ -246,4 +266,129 @@ class _FailingRepo extends AgencyRepository {
   @override
   Future<String> addMovement(Movement m, {DeliveryPrice? price}) =>
       throw StateError('boom');
+}
+
+Movement _m(String by, {DateTime? createdAt, DateTime? date}) => Movement(
+  id: 'x',
+  kind: MovementKind.delivery,
+  date: date ?? DateTime.utc(2026, 12, 1),
+  seasonId: 's1',
+  boxCount: 1,
+  createdBy: by,
+  createdAt: createdAt,
+);
+
+void windowTests() {
+  group('worker window uses createdAt (Tunisia UTC+1)', () {
+    // 22:30 UTC on D = 23:30 Tunisia on D.
+    final created = DateTime.utc(2026, 12, 1, 22, 30);
+    bool can(DateTime now, {String uid = 'w1', DateTime? date}) =>
+        canModifyMovement(
+          _m('w1', createdAt: created, date: date),
+          isOwner: false,
+          uid: uid,
+          now: now,
+        );
+
+    test('editable at 23:50 Tunisia on D', () {
+      expect(can(DateTime.utc(2026, 12, 1, 22, 50)), isTrue);
+    });
+    test('not editable at 00:30 Tunisia on D+1', () {
+      expect(can(DateTime.utc(2026, 12, 1, 23, 30)), isFalse);
+    });
+    test('createdAt wins over date', () {
+      expect(
+        can(DateTime.utc(2026, 12, 1, 22, 50), date: DateTime.utc(2026, 11, 1)),
+        isTrue,
+      );
+    });
+    test('falls back to date while createdAt is pending', () {
+      expect(
+        canModifyMovement(
+          _m('w1', date: DateTime.utc(2026, 12, 1, 22, 30)),
+          isOwner: false,
+          uid: 'w1',
+          now: DateTime.utc(2026, 12, 1, 22, 50),
+        ),
+        isTrue,
+      );
+    });
+    test('another worker same day cannot edit', () {
+      expect(can(DateTime.utc(2026, 12, 1, 22, 50), uid: 'w2'), isFalse);
+    });
+    test('owner can always, cancelled never', () {
+      expect(
+        canModifyMovement(
+          _m('w1', createdAt: created),
+          isOwner: true,
+          uid: 'o',
+          now: DateTime.utc(2027),
+        ),
+        isTrue,
+      );
+    });
+  });
+}
+
+void kindAndNetTests() {
+  testWidgets('zero net is blocked like negative', (tester) async {
+    final (db, _) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    await _type(tester, 'gross', '20');
+    await _type(tester, 'boxes', '10');
+    await _type(tester, 'tare', '2');
+    expect(find.text(S.negativeNet), findsOneWidget);
+    expect(_saveButton(tester).onPressed, isNull);
+  });
+
+  testWidgets('delivery form refuses a box movement id', (tester) async {
+    final (db, _) = await _seeded();
+    final id = await repoFor(db).addMovement(
+      Movement(
+        id: '',
+        kind: MovementKind.factoryBoxesIn,
+        date: DateTime.now(),
+        seasonId: 's1',
+        buyerId: 'b',
+        boxCount: 5,
+        createdBy: 'owner1',
+      ),
+    );
+    await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new?edit=$id');
+    expect(find.text(S.movementNotAllowed), findsOneWidget);
+    expect(find.text(S.save), findsNothing);
+  });
+
+  testWidgets(
+    'farmer file lists a cancelled delivery, tagged, owner history reachable',
+    (tester) async {
+      final (db, farmerId) = await _seeded();
+      final buyerId = (await db.collection('buyers').get()).docs.single.id;
+      final repo = repoFor(db);
+      final id = await repo.addMovement(
+        Movement(
+          id: '',
+          kind: MovementKind.delivery,
+          date: DateTime.now(),
+          seasonId: 's1',
+          farmerId: farmerId,
+          buyerId: buyerId,
+          boxCount: 10,
+          tareGrams: 2000,
+          grossGrams: 520000,
+          variety: 'دقلة نور',
+          createdBy: 'owner1',
+        ),
+        price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2500),
+      );
+      await repo.cancel('movements', id, 1);
+      await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$farmerId');
+      expect(find.text(S.cancelledTag), findsOneWidget);
+      expect(find.textContaining('500 كغ'), findsNothing);
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      expect(find.text(S.historyAction), findsOneWidget);
+      expect(find.text(S.fix), findsNothing);
+    },
+  );
 }
