@@ -12,8 +12,9 @@ import '../../theme.dart';
 /// also) the text is a substring of the name.
 List<Farmer> searchFarmers(List<Farmer> all, String query) {
   final q = query.trim();
-  final number = parseNumber(q)?.toInt();
-  final exact = parseNumber(q) != null && number == parseNumber(q);
+  final parsed = parseNumber(q);
+  final number = parsed?.toInt();
+  final exact = parsed != null && number == parsed;
   final out = q.isEmpty
       ? [...all]
       : all

@@ -70,6 +70,9 @@ class S {
   static const duplicateNumber = 'نومرو مكرّر';
   static const numberInvalid = 'نومرو غالط';
   static const call = 'اتصل';
+  static const edit = 'بدّل';
+  static const editFarmer = 'بدّل الفلاح';
+  static const editBuyer = 'بدّل المشتري';
   static const boxesTitle = 'الصناديق';
   static const boxesTaken = 'هزّ';
   static const boxesHeld = 'باقي عندو';

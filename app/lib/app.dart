@@ -111,7 +111,9 @@ String? redirectFor(Session session, String location) {
       if (isAuthPage(location) || location == '/splash') return '/';
       // Workers have no money screens.
       final money = location == '/money' || location.startsWith('/money/');
-      return money && !session.isOwner ? '/' : null;
+      // Editing farmer/buyer details (and farmer numbers) is the owner's.
+      final edit = RegExp(r'^/(farmers|buyers)/[^/]+/edit$').hasMatch(location);
+      return (money || edit) && !session.isOwner ? '/' : null;
   }
 }
 
@@ -135,11 +137,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/farmers', builder: (_, _) => const FarmersListScreen()),
       GoRoute(path: '/farmers/new', builder: (_, _) => const FarmerFormScreen()),
       GoRoute(
+        path: '/farmers/:id/edit',
+        builder: (_, st) => FarmerFormScreen(farmerId: st.pathParameters['id']),
+      ),
+      GoRoute(
         path: '/farmers/:id',
         builder: (_, st) => FarmerFileScreen(farmerId: st.pathParameters['id']!),
       ),
       GoRoute(path: '/buyers', builder: (_, _) => const BuyersListScreen()),
       GoRoute(path: '/buyers/new', builder: (_, _) => const BuyerFormScreen()),
+      GoRoute(
+        path: '/buyers/:id/edit',
+        builder: (_, st) => BuyerFormScreen(buyerId: st.pathParameters['id']),
+      ),
       GoRoute(
         path: '/buyers/:id',
         builder: (_, st) => BuyerFileScreen(buyerId: st.pathParameters['id']!),

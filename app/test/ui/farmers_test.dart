@@ -1,3 +1,6 @@
+import 'package:date_agency/app.dart';
+import 'package:date_agency/data/providers.dart';
+import 'package:date_agency/data/repositories.dart';
 import 'package:date_agency/domain/models.dart';
 import 'package:date_agency/strings.dart';
 import 'package:date_agency/ui/widgets/call_button.dart';
@@ -178,4 +181,77 @@ void main() {
     await tester.pump();
     expect(launched.single.toString(), 'tel:98123456');
   });
+
+  testWidgets('owner edits name and changes number 17 -> 18', (tester) async {
+    final db = await _seeded();
+    final id = await _id17(db);
+    await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$id');
+    await tester.tap(find.byIcon(Icons.edit));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    expect(tester.widget<TextFormField>(fields.at(0)).controller!.text, '17');
+    await tester.enterText(fields.at(0), '18');
+    await tester.enterText(fields.at(1), 'محمد الجديد');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final doc = await db.doc('farmers/$id').get();
+    expect(doc['number'], 18);
+    expect(doc['name'], 'محمد الجديد');
+    expect(doc['version'], greaterThan(1));
+    expect((await db.doc('farmerNumbers/18').get())['farmerId'], id);
+    expect(find.text(S.farmerHeader(18, 'محمد الجديد')), findsWidgets);
+  });
+
+  testWidgets('owner cannot change to a taken number', (tester) async {
+    final db = await _seeded();
+    final id = await _id17(db);
+    await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$id/edit');
+    await tester.enterText(find.byType(TextFormField).at(0), '5');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.text(S.numberTaken), findsOneWidget);
+    expect((await db.doc('farmers/$id').get())['number'], 17);
+  });
+
+  testWidgets('worker is redirected away from the edit route', (tester) async {
+    final db = await _seeded();
+    final id = await _id17(db);
+    final c = await pumpAt(tester, db, uid: 'worker1', location: '/farmers/$id/edit');
+    expect(c.read(routerProvider).routeInformationProvider.value.uri.path, '/');
+    expect(find.text(S.editFarmer), findsNothing);
+  });
+
+  testWidgets('DuplicateFarmerNumber from the repo shows numberTaken', (
+    tester,
+  ) async {
+    final db = await _seeded();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/farmers/new',
+      overrides: [
+        repoProvider.overrideWith((ref) => _RacingRepo(db)),
+      ],
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'سباق');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.text(S.numberTaken), findsOneWidget);
+    // Form is usable again after the failure.
+    expect(
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, S.save)).onPressed,
+      isNotNull,
+    );
+  });
+}
+
+class _RacingRepo extends AgencyRepository {
+  _RacingRepo(FakeFirebaseFirestore db) : super(db, 'worker1', seasonId: 's1');
+  @override
+  Future<String> addFarmer({
+    required int number,
+    required String name,
+    String? phone,
+  }) => throw DuplicateFarmerNumber(number);
 }

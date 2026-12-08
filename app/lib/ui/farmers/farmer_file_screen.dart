@@ -62,7 +62,15 @@ class FarmerFileScreen extends ConsumerWidget {
         leading: BackButton(
           onPressed: () => context.canPop() ? context.pop() : context.go('/farmers'),
         ),
-        actions: [CallButton(phone: farmer.phone)],
+        actions: [
+          if (isOwner)
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: S.edit,
+              onPressed: () => context.push('/farmers/$farmerId/edit'),
+            ),
+          CallButton(phone: farmer.phone),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),

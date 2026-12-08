@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:date_agency/data/providers.dart';
+import 'package:date_agency/data/repositories.dart';
 import 'package:date_agency/domain/models.dart';
 import 'package:date_agency/strings.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -95,4 +97,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('سالم التاجر'), findsWidgets);
   });
+
+  testWidgets('owner edits a buyer', (tester) async {
+    final (db, id) = await _seeded();
+    await pumpAt(tester, db, uid: 'owner1', location: '/buyers/$id');
+    await tester.tap(find.byIcon(Icons.edit));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'معمل جديد');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final doc = await db.doc('buyers/$id').get();
+    expect(doc['name'], 'معمل جديد');
+    expect(doc['phone'], '71000000');
+    expect(doc['version'], 2);
+  });
+
+  testWidgets('worker has no edit action', (tester) async {
+    final (db, id) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/buyers/$id');
+    expect(find.byIcon(Icons.edit), findsNothing);
+  });
+
+  testWidgets('failed save re-enables the form and shows a snackbar', (
+    tester,
+  ) async {
+    final (db, _) = await _seeded();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/buyers/new',
+      overrides: [repoProvider.overrideWith((ref) => _FailingRepo(db))],
+    );
+    await tester.enterText(find.byType(TextFormField).first, 'x');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(S.writeFailed('')), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, S.save)).onPressed,
+      isNotNull,
+    );
+  });
+}
+
+class _FailingRepo extends AgencyRepository {
+  _FailingRepo(FakeFirebaseFirestore db) : super(db, 'worker1', seasonId: 's1');
+  @override
+  Future<String> addBuyer(Buyer buyer) => throw StateError('boom');
 }

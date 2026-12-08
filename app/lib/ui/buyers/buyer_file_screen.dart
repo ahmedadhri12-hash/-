@@ -66,7 +66,15 @@ class BuyerFileScreen extends ConsumerWidget {
         leading: BackButton(
           onPressed: () => context.canPop() ? context.pop() : context.go('/buyers'),
         ),
-        actions: [CallButton(phone: buyer.phone)],
+        actions: [
+          if (isOwner)
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: S.edit,
+              onPressed: () => context.push('/buyers/$buyerId/edit'),
+            ),
+          CallButton(phone: buyer.phone),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
