@@ -1,0 +1,301 @@
+/// Arabic UI strings. All user-facing text lives here.
+class S {
+  S._();
+
+  static const appTitle = 'وكالة التمور';
+
+  // Auth
+  static const login = 'دخول';
+  static const username = 'اسم المستعمل';
+  static const password = 'كلمة السر';
+  static const signOut = 'خروج';
+  static const wrongCredentials = 'اسم المستعمل أو كلمة السر غالطين';
+  static const accountDisabled = 'هذا الحساب موقوف';
+  static const queuedUntilOnline =
+      'ما فماش أنترنات، التغيير باش يتطبّق كي يرجع';
+  static const needInternet = 'يلزم الأنترنات باش تكمّل';
+  static const needInternetFirstTime =
+      'أول مرة يلزم الأنترنات باش تتفعّل الخدمة';
+  static const firstTimeSetup = 'أول مرة؟ جهّز حساب المالك';
+  static const founderCredit = 'تصميم أحمد عذري';
+  static const fieldRequired = 'هذا الحقل ضروري';
+  static const badUsername = 'اسم المستعمل: حروف لاتينية صغيرة وأرقام فقط';
+  static const weakPassword = 'كلمة السر قصيرة (6 حروف على الأقل)';
+  static const usernameTaken = 'اسم المستعمل مأخوذ';
+  static const notSignedIn = 'لازم تدخل أول';
+  static const genericAuthError = 'صارت مشكلة، عاود مرة أخرى';
+
+  // Owner setup
+  static const ownerSetupTitle = 'تجهيز حساب المالك';
+  static const displayName = 'الاسم';
+  static const createOwner = 'ابدأ';
+  static String seasonName(int year) => 'موسم $year';
+
+  // Home
+  static const moneySection = 'الفلوس';
+  static const paymentsTitle = 'الدفوعات';
+  static const settingsTitle = 'الإعدادات';
+
+  // Settings
+  static const aboutSection = 'حول التطبيق';
+  static const seasonSection = 'المواسم';
+  static const currentSeason = 'الموسم الحالي';
+  static const startNewSeason = 'ابدا موسم جديد';
+  static const seasonNameLabel = 'اسم الموسم';
+  static const seasonStartLabel = 'تاريخ البداية';
+  static String seasonStartTooEarly(String date) =>
+      'تاريخ البداية لازم يكون بعد بداية الموسم الحالي ($date)';
+  static String startSeasonConfirm(String name, String date) =>
+      'الموسم الجديد يبدا من $date ($name). الصناديق والديون تكمّل كيما هي، '
+      'والحساب الجديد يتسجّل في الموسم الجديد. تأكّد؟';
+  static const agencyNameLabel = 'اسم الوكالة';
+  static const overdueDaysLabel = 'أيام تأخّر الصناديق';
+  static const overdueDaysInvalid = 'عدد صحيح من 1 وفوق';
+  static const varietiesSection = 'أصناف التمر';
+  static const expenseCategoriesSection = 'أنواع المصاريف';
+  static const addItem = 'زيد';
+  static const newItemLabel = 'جديد';
+  static const hideItem = 'خبّي';
+  static const showItem = 'رجّع';
+  static const hiddenItem = 'مخبّي';
+
+  // Workers
+  static const workersSection = 'العملة';
+  static const addWorker = 'زيد عامل';
+  static const deactivateWorker = 'أوقف الحساب';
+  static const deactivateWorkerConfirm = 'تأكيد توقيف هذا العامل؟';
+  static const workerInactive = 'موقوف';
+  static const noWorkers = 'ما فما حتى عامل';
+  static const save = 'سجّل';
+  static const cancel = 'إلغاء';
+
+  static const permissionDenied = 'ما عندكش الصلاحية';
+
+  // Write errors surfaced by the app-level listener
+  static String writeFailed(String reason) => 'ما تسجّلش: $reason';
+
+  // Farmers and buyers
+  static const farmersTitle = 'الفلاحة';
+  static const buyersTitle = 'المشترين';
+  static const addFarmer = 'زيد فلاح';
+  static const addBuyer = 'زيد مشتري';
+  static const searchFarmers = 'قلّب بالنومرو ولا الاسم';
+  static const noFarmers = 'ما فما حتى فلاح';
+  static const noBuyers = 'ما فما حتى مشتري';
+  static const farmerNumber = 'نومرو';
+  static String farmerHeader(int number, String name) =>
+      'نومرو $number — $name';
+  static const name = 'الاسم';
+  static const phone = 'التليفون';
+  static const address = 'العنوان';
+  static const numberTaken = 'النومرو هذا مأخوذ';
+  static const duplicateNumber = 'نومرو مكرّر';
+  static const numberInvalid = 'نومرو غالط';
+  static const call = 'اتصل';
+  static const edit = 'بدّل';
+  static const editFarmer = 'بدّل الفلاح';
+  static const editBuyer = 'بدّل المشتري';
+  static const boxesTitle = 'الصناديق';
+  static const boxesTaken = 'هزّ';
+  static const boxesHeld = 'باقي عندو';
+  static const deliveriesTitle = 'المخاطر';
+  static const noDeliveries = 'ما فما حتى مخطر';
+  static String deliveryN(int n) => 'المخطر $n';
+  static String netLabel(String kg) => 'صافي $kg';
+  static String pricePerKg(String money) => 'السوم $money';
+  static const noPriceYet = 'ما تحطّش السوم';
+  static const accountTitle = 'الحساب';
+  static const accountTotal = 'الجملة';
+  static const accountPaid = 'خلّصتو';
+  static const iOweHim = 'يسالني';
+  static const buyerType = 'النوع';
+  static const buyerFactory = 'معمل';
+  static const buyerPerson = 'شخص';
+  static const trucksTitle = 'الكاميونات';
+  static const noTrucks = 'ما فما حتى كاميو';
+  static String boxesCount(int n) => '$n صندوق';
+  static const factoryWeight = 'وزن المعمل';
+  static const saleValue = 'قيمة البيع';
+  static const buyerPaid = 'خلّص';
+  static const owesMe = 'نسالو';
+  static const awaitingFactoryWeight = 'ما جاش وزن المعمل';
+
+  // Movements: delivery (مخطر) and box entry
+  static const newDelivery = 'مخطر جديد';
+  static const editDelivery = 'تصليح المخطر';
+  static const recordDelivery = 'سجّل مخطر';
+  static const farmerField = 'الفلاح';
+  static String farmerPick(int number, String name) => '$number — $name';
+  static const boxOwner = 'صاحب الصناديق (المعمل)';
+  static const boxCountField = 'عدد الصناديق';
+  static const personBoxesHint =
+      'الصناديق متاع الشاري: تنفع للصافي برك، وما تتحسبش في الصناديق';
+  static const tareKg = 'وزن الصندوق (كغ)';
+  static const grossKg = 'القائم (كغ)';
+  static const varietyField = 'الصنف';
+  static const buyPriceField = 'السوم (د/كغ)';
+  static const netShort = 'صافي';
+  static const negativeNet = 'القائم أقل من وزن الصناديق';
+  static const noteField = 'ملاحظة';
+  static const noteRequired = 'اكتب ملاحظة (ضرورية للصناديق الضايعة)';
+  static const numberBad = 'رقم غالط';
+  static const pickSearch = 'قلّب';
+  static const kindFactoryBoxesIn = 'صناديق دخلت من المعمل';
+  static const kindFactoryBoxesReturn = 'صناديق رجّعناها للمعمل';
+  static const kindFarmerBoxesOut = 'صناديق للفلاح';
+  static const kindFarmerEmptyReturn = 'صناديق فارغة رجعت من الفلاح';
+  static const kindBoxesLost = 'صناديق ضايعة';
+  static const kindDelivery = 'مخطر';
+  static const kindShipment = 'كاميو';
+  static const boxMovementsTitle = 'حركة الصناديق';
+  static const noBoxMovements = 'ما فما حتى حركة';
+  static const fix = 'تصليح';
+  static const historyAction = 'السجل';
+  static const historyTitle = 'سجل التغييرات';
+  static const noHistory = 'ما فما حتى تغيير';
+  static String versionN(int n) => 'النسخة $n';
+  static const cancelledTag = 'ملغي';
+  static const confirmCancelMovement = 'تأكيد إلغاء هذه الحركة؟';
+  static const yes = 'نعم';
+  static const no = 'لا';
+  static const movementNotAllowed = 'ما تنجمش تبدّل هذه الحركة';
+
+  // Trucks (two-step) and pending lists
+  static const newTruck = 'كاميو جديد';
+  static const editTruck = 'تصليح الكاميو';
+  static const completeTruck = 'وزن المعمل والسوم';
+  static const buyerField = 'الشاري';
+  static const plateField = 'نومرو الكاميو';
+  static const driverNameField = 'اسم السائق';
+  static const driverPhoneField = 'تلفون السائق';
+  static const varietyLinesTitle = 'الصافي حسب الصنف (اختياري)';
+  static const unlinedTrucks = 'شاحنات بلا تفصيل الأصناف';
+  static const addVarietyLine = 'زيد صنف';
+  static const linesMustEqualNet = 'مجموع الأصناف لازم يساوي الصافي';
+  static String boxesExceedWarning(int count, int full) =>
+      'الصناديق ($count) أكثر من الممتلئة في الوكالة ($full)';
+  static const kgUnit = 'كغ';
+  static const agencyNet = 'صافي الوكالة';
+  static const factoryKgField = 'وزن المعمل (كغ)';
+  static const factoryTotal = 'وزن المعمل (الجملة)';
+  static const weightDifference = 'الفرق (وزن المعمل − صافي الوكالة)';
+  static const pendingTitle = 'تستنّى';
+  static const pendingDeliveries = 'مخاطر تستنّى السوم';
+  static const pendingTrucks = 'كاميونات تستنّى وزن المعمل';
+  static const nothingPending = 'ما فما حتى حاجة تستنّى';
+
+  // Payments and expenses (owner only)
+  static const payFarmer = 'خلّصت الفلاح';
+  static const factoryPaidMe = 'المعمل خلّصني';
+  static const editPayment = 'تصليح الدفعة';
+  static const amountField = 'المبلغ (د)';
+  static const dateField = 'التاريخ';
+  static const amountMustBePositive = 'المبلغ لازم أكثر من صفر';
+  static const confirmCancelMoney = 'تأكيد إلغاء هذا المبلغ؟';
+  static const expensesTitle = 'المصاريف';
+  static const newExpense = 'مصروف جديد';
+  static const editExpense = 'تصليح المصروف';
+  static const expenseCategory = 'نوع المصروف';
+  static const addCategory = 'زيد نوع';
+  static const newCategoryField = 'النوع الجديد';
+  static const truckLinkField = 'كاميو (اختياري)';
+  static const noTruckLink = 'بدون كاميو';
+  static const noExpenses = 'ما فما حتى مصروف';
+  static const expensesTotal = 'جملة المصاريف';
+  static const afterLabour = 'بعد اليد العاملة';
+
+  // Home dashboard
+  static const periodToday = 'اليوم';
+  static const periodWeek = 'الجمعة';
+  static const periodMonth = 'الشهر';
+  static const periodSeason = 'الموسم';
+  static const emptyInAgency = 'فارغين في الوكالة';
+  static const withFarmers = 'عند الفلاحة';
+  static const owedToFactories = 'دين عليّ للمعامل';
+  static const fullInAgency = 'معبيين في الوكالة';
+  static const datesCardTitle = 'التمر';
+  static const datesIn = 'دخل';
+  static const datesOut = 'خرج';
+  static const datesLeft = 'باقي';
+  static const received = 'وصلني';
+  static const factoriesOweMe = 'نسال المعامل';
+  static const paidOut = 'عطيت';
+  static const iOweFarmers = 'الفلاحة يسالوني';
+  static const approxProfit = 'الربح التقريبي';
+  static String unpricedDeliveries(int n) => '$n مخاطر بلا سوم';
+  static String trucksWithoutSale(int n) => '$n كاميونات بلا سوم';
+  static const alertsTitle = 'تنبيه';
+  static String overdueFarmers(int count, int days) =>
+      '$count فلاحة عندهم صناديق من أكثر من $days أيام';
+  static String pendingDeliveriesAlert(int n) => '$n مخاطر تستنّى السوم';
+  static String pendingTrucksAlert(int n) => '$n كاميونات تستنّى وزن المعمل';
+  static const homeNewDelivery = '+ مخطر جديد';
+  static const homeNewTruck = '+ كاميون';
+  static const homeNewExpense = '+ مصروف';
+  static const homePayment = '+ خلاص';
+  static const homeDeliveryShort = '+ مخطر';
+  static const homeBoxes = '+ صناديق';
+  static const navHome = 'الرئيسية';
+  static const pickPaymentKind = 'شكون خلّص؟';
+  static const pickBoxKind = 'شنوّة الحركة؟';
+  static const noFactoryBoxes = 'ما فما حتى صناديق';
+
+  // Voucher photos
+  static const photosTitle = 'صور الفيشات';
+  static const addPhoto = 'زيد صورة';
+  static const takePhoto = 'صوّر بالكاميرا';
+  static const pickFromGallery = 'اختار من الصور';
+  static const photoNoteField = 'ملاحظة';
+  static const noPhotos = 'ما فما حتى صورة';
+  static const photoCancelledTag = 'ملغاة';
+  static const confirmCancelPhoto = 'تأكيد إلغاء هذه الصورة؟';
+  static const cancelPhoto = 'ألغي الصورة';
+  static const photoTooLarge = 'الصورة كبيرة برشا، صوّر مرة أخرى';
+  static const photoUnreadable = 'ما نجمتش نقرا الصورة';
+  static const photoUnavailable = 'الصورة موش موجودة';
+
+  // Receipt and Excel export
+  static const shareReceipt = 'شارك الوصل';
+  static const receiptWithPrice = 'مع السوم';
+  static const receiptWithoutPrice = 'بلا سوم';
+  static const receiptPickTitle = 'شنوّة تبعث؟';
+  static const receiptDelivery = 'مخطر';
+  static const receiptBoxes = 'عدد الصناديق';
+  static const receiptGross = 'قائم';
+  static const receiptTare = 'وزن الصندوق';
+  static const receiptNet = 'صافي';
+  static const receiptVariety = 'الصنف';
+  static const receiptPrice = 'السوم';
+  static const receiptValue = 'القيمة';
+  static const receiptStatus = 'الحالة';
+  static const exportExcel = 'تصدير Excel';
+  static const exportLoading = 'المعطيات مازالت تتحمّل، استنّى شوية';
+  static String exportFailed(String reason) => 'ما تصدّرش: $reason';
+  static const sheetAccount = 'الحساب';
+  static const sheetDeliveries = 'المخاطر';
+  static const sheetTrucks = 'الكاميونات';
+  static const sheetPayments = 'الدفوعات';
+  static const colDate = 'التاريخ';
+  static const colStatus = 'الحالة';
+  static const colNote = 'ملاحظة';
+  static const colNetKg = 'صافي (كغ)';
+  static const colGrossKg = 'قائم (كغ)';
+  static const colTareKg = 'وزن الصندوق (كغ)';
+  static const colPricePerKg = 'السوم (د/كغ)';
+  static const colValue = 'القيمة (د)';
+  static const colAmount = 'المبلغ (د)';
+  static const colPlate = 'نومرو الكاميو';
+  static const colDriver = 'السائق';
+  static const colAgencyNetKg = 'صافي الوكالة (كغ)';
+  static const colFactoryKg = 'وزن المعمل (كغ)';
+  static const colSaleValue = 'قيمة البيع (د)';
+  static const colPaid = 'المخلّص (د)';
+  static const colBalance = 'الباقي (د)';
+  static const colCategory = 'النوع';
+  static const colDirection = 'النوع';
+  static const colTotalValue = 'الجملة (د)';
+  static const colType = 'النوع';
+  static const activeTag = 'عادي';
+  static const paymentFromBuyer = 'قبضنا';
+  static const paymentToFarmer = 'خلّصنا';
+}

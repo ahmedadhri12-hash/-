@@ -1,0 +1,258 @@
+rules_version = '2';
+
+// Security boundary of the date agency app (Spark plan: no Cloud Functions,
+// everything is enforced here). Workers never read money data.
+//
+// Versioned docs (farmers, buyers, seasons, movements, movementPrices,
+// payments, expenses, photos, settings/app updates) are written by
+// app/lib/data/repositories.dart: a create is version 1 with
+// createdAt = server time, an edit is version + 1 with createdAt, createdBy and
+// seasonId unchanged, and every write carries history/{collection}_{id}_{version}
+// in the same batch. Nothing is ever deleted.
+//
+// Same-day window for workers: calendar day in Tunisia (UTC+1, no DST),
+// computed by shifting both timestamps by one hour before .date().
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------ identity
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    function docPath(p) {
+      return path('/databases/' + database + '/documents/' + p);
+    }
+
+    function settingsPath() {
+      return /databases/$(database)/documents/settings/app;
+    }
+
+    function isOwner() {
+      return signedIn() && get(settingsPath()).data.ownerUid == me();
+    }
+
+    function isWorker() {
+      let p = /databases/$(database)/documents/users/$(request.auth.uid);
+      return signedIn() && exists(p)
+        && get(p).data.role == 'worker'
+        && get(p).data.active == true;
+    }
+
+    // Owner or active worker. Being signed in is not enough: anyone can
+    // create a Firebase Auth account with the app's public API key.
+    function isStaff() {
+      return isOwner() || isWorker();
+    }
+
+    // ------------------------------------------------------------ versioning
+
+    function historyWrittenAfter(col, id, version) {
+      let hid = col + '_' + id + '_' + string(version);
+      return existsAfter(/databases/$(database)/documents/history/$(hid));
+    }
+
+    function validCreate(col, id) {
+      let d = request.resource.data;
+      return d.createdBy == me()
+        && d.createdAt == request.time
+        && d.version == 1
+        && d.status == 'active'
+        && d.seasonId is string
+        && historyWrittenAfter(col, id, 1);
+    }
+
+    // settings/app has no meta fields and starts without a version (= 1).
+    function validUpdate(col, id) {
+      let d = request.resource.data;
+      let o = resource.data;
+      return d.version == o.get('version', 1) + 1
+        && d.get('createdAt', null) == o.get('createdAt', null)
+        && d.get('createdBy', null) == o.get('createdBy', null)
+        && d.get('seasonId', null) == o.get('seasonId', null)
+        && d.get('status', 'active') in ['active', 'cancelled']
+        && historyWrittenAfter(col, id, d.version);
+    }
+
+    function tunisDay(t) {
+      return (t + duration.value(1, 'h')).date();
+    }
+
+    function createdToday() {
+      return tunisDay(resource.data.createdAt) == tunisDay(request.time);
+    }
+
+    // ------------------------------------------------------------ settings
+
+    match /settings/{sid} {
+      allow read: if signedIn();
+      // Owner bootstrap: the first signed-in user to create it becomes owner.
+      // A second create is evaluated as an update and is owner-only.
+      allow create: if signedIn() && sid == 'app'
+        && request.resource.data.ownerUid == me();
+      allow update: if sid == 'app' && isOwner()
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && validUpdate('settings', sid);
+      allow delete: if false;
+    }
+
+    // --------------------------------------------------------------- users
+
+    function workerSelfSignup() {
+      let d = request.resource.data;
+      return d.role == 'worker'
+        && d.active == true
+        && d.username is string
+        && request.auth.token.email == d.username + '@agency.local'
+        && get(settingsPath()).data.get('pendingWorkers', {})
+             .get(d.username, false) == true;
+    }
+
+    function ownerSelfProfile() {
+      return request.resource.data.role == 'owner'
+        && getAfter(settingsPath()).data.ownerUid == me();
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (uid == me() || isOwner());
+      allow create: if signedIn() && uid == me()
+        && (workerSelfSignup() || ownerSelfProfile());
+      allow update: if isOwner();
+      allow delete: if false;
+    }
+
+    // --------------------------------------------- shared operational data
+
+    match /seasons/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && validCreate('seasons', id);
+      allow update: if isOwner() && validUpdate('seasons', id);
+      allow delete: if false;
+    }
+
+    match /buyers/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && validCreate('buyers', id);
+      allow update: if isOwner() && validUpdate('buyers', id);
+      allow delete: if false;
+    }
+
+    // The farmerNumbers/{number} guard written in the same batch points at
+    // this farmer.
+    function numberGuardAfter(number, farmerId) {
+      return getAfter(/databases/$(database)/documents/farmerNumbers/$(string(number)))
+        .data.farmerId == farmerId;
+    }
+
+    match /farmers/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && validCreate('farmers', id)
+        && request.resource.data.number is int
+        && numberGuardAfter(request.resource.data.number, id);
+      allow update: if isOwner() && validUpdate('farmers', id)
+        && (request.resource.data.number == resource.data.number
+            || numberGuardAfter(request.resource.data.number, id));
+      allow delete: if false;
+    }
+
+    // Create-only uniqueness guard: a used number is never freed.
+    match /farmerNumbers/{number} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.farmerId is string
+        && request.resource.data.createdBy == me()
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/farmers/$(request.resource.data.farmerId))
+             .data.number == int(number);
+      allow update, delete: if false;
+    }
+
+    // Operational only, never money. Workers edit/cancel only their own
+    // movements, on the day they were created.
+    match /movements/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && validCreate('movements', id);
+      allow update: if validUpdate('movements', id)
+        && (isOwner()
+            || (isWorker()
+                && resource.data.createdBy == me()
+                && createdToday()));
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------ money: owner only
+
+    match /movementPrices/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validCreate('movementPrices', id);
+      allow update: if isOwner() && validUpdate('movementPrices', id);
+      allow delete: if false;
+    }
+
+    match /payments/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validCreate('payments', id);
+      allow update: if isOwner() && validUpdate('payments', id);
+      allow delete: if false;
+    }
+
+    match /expenses/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validCreate('expenses', id);
+      allow update: if isOwner() && validUpdate('expenses', id);
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------- history
+
+    // Written only together with the versioned doc it snapshots: the doc
+    // after the batch has the same version and the same data (createdAt
+    // excepted). Never edited.
+    function historyMatchesDoc(hid) {
+      let h = request.resource.data;
+      let after = getAfter(docPath(h.path)).data;
+      return h.path is string
+        && h.path.matches('(settings|seasons|buyers|farmers|movements|movementPrices|payments|expenses|photos)/[^/]+')
+        && hid == h.path.replace('/', '_') + '_' + string(h.version)
+        && h.by == me()
+        && h.at == request.time
+        && after.get('version', 1) == h.version
+        && after.diff(h.data).affectedKeys().hasOnly(['createdAt']);
+    }
+
+    match /history/{hid} {
+      allow read: if isOwner();
+      allow create: if isStaff() && historyMatchesDoc(hid);
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------- photos
+
+    match /photos/{id} {
+      allow read: if isOwner()
+        || (signedIn() && resource.data.createdBy == me());
+      allow create: if isStaff() && validCreate('photos', id);
+      // Cancel only.
+      allow update: if isOwner() && validUpdate('photos', id)
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'version']);
+      allow delete: if false;
+    }
+
+    match /photoData/{id} {
+      allow read: if isOwner()
+        || (signedIn() && resource.data.createdBy == me());
+      allow create: if isStaff()
+        && request.resource.data.createdBy == me()
+        && request.resource.data.jpeg is bytes
+        && request.resource.data.jpeg.size() < 900 * 1024;
+      allow update, delete: if false;
+    }
+  }
+}
