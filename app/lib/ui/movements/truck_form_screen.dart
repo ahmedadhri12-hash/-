@@ -9,6 +9,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
+import '../photos/photo_strip.dart';
 import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
 import 'movement_actions.dart';
@@ -431,6 +432,12 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
               Text(
                 S.linesMustEqualNet,
                 style: warnStyle.copyWith(color: AppColors.negative),
+              ),
+            if (_editing)
+              PhotoStrip(
+                partyType: PhotoPartyType.truck,
+                partyId: widget.editId!,
+                movementId: widget.editId,
               ),
             const SizedBox(height: 20),
             FilledButton(

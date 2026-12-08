@@ -9,6 +9,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
+import '../photos/photo_strip.dart';
 import '../widgets/call_button.dart';
 import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
@@ -310,6 +311,11 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
                   ],
                 ),
               ),
+            ),
+            PhotoStrip(
+              partyType: PhotoPartyType.truck,
+              partyId: widget.truckId,
+              movementId: widget.truckId,
             ),
             const SizedBox(height: 20),
             FilledButton(

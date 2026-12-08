@@ -1,0 +1,217 @@
+// Voucher photos: compression (pure Dart, off the UI thread), the picker and
+// the note + date dialog that follows a capture.
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/providers.dart';
+import '../../domain/models.dart';
+import '../../strings.dart';
+import '../widgets/date_field.dart';
+
+/// Firestore rule: photoData.jpeg must be smaller than this.
+const maxPhotoBytes = 900 * 1024;
+
+const _uploadSide = 1280;
+const _thumbSide = 240;
+
+/// Even at the lowest quality the image does not fit.
+class PhotoTooLarge implements Exception {
+  const PhotoTooLarge();
+  @override
+  String toString() => 'PhotoTooLarge';
+}
+
+/// The bytes could not be decoded as an image.
+class PhotoUnreadable implements Exception {
+  const PhotoUnreadable();
+  @override
+  String toString() => 'PhotoUnreadable';
+}
+
+img.Image _decode(Uint8List raw) {
+  final decoded = img.decodeImage(raw);
+  if (decoded == null) throw const PhotoUnreadable();
+  return img.bakeOrientation(decoded);
+}
+
+/// Longest side at most [side] (never enlarged).
+img.Image _fit(img.Image im, int side) {
+  if (im.width <= side && im.height <= side) return im;
+  return im.width >= im.height
+      ? img.copyResize(
+          im,
+          width: side,
+          interpolation: img.Interpolation.average,
+        )
+      : img.copyResize(
+          im,
+          height: side,
+          interpolation: img.Interpolation.average,
+        );
+}
+
+Uint8List _compress((Uint8List, int) args) {
+  final im = _fit(_decode(args.$1), _uploadSide);
+  for (var q = 70; q >= 30; q -= 10) {
+    final out = img.encodeJpg(im, quality: q);
+    if (out.length < args.$2) return out;
+  }
+  throw const PhotoTooLarge();
+}
+
+Uint8List _thumb(Uint8List raw) =>
+    img.encodeJpg(_fit(_decode(raw), _thumbSide), quality: 60);
+
+/// JPEG with longest side 1280 px, quality 70, lowered by 10 (down to 30) until
+/// it is smaller than [maxBytes]; otherwise [PhotoTooLarge].
+Future<Uint8List> compressForUpload(
+  Uint8List raw, {
+  int maxBytes = maxPhotoBytes,
+}) => compute(_compress, (raw, maxBytes));
+
+/// JPEG thumbnail, longest side 240 px, quality 60.
+Future<Uint8List> makeThumb(Uint8List raw) => compute(_thumb, raw);
+
+typedef PhotoPicker = Future<Uint8List?> Function(ImageSource source);
+
+Future<Uint8List?> _pickWithImagePicker(ImageSource source) async {
+  final file = await ImagePicker().pickImage(source: source);
+  return file?.readAsBytes();
+}
+
+/// Overridable so tests need no camera.
+final photoPickerProvider = Provider<PhotoPicker>((_) => _pickWithImagePicker);
+
+class _NoteAndDate {
+  const _NoteAndDate(this.note, this.date);
+  final String note;
+  final DateTime date;
+}
+
+Future<_NoteAndDate?> _askNoteAndDate(BuildContext context) =>
+    showDialog<_NoteAndDate>(
+      context: context,
+      builder: (_) => const _NoteDateDialog(),
+    );
+
+class _NoteDateDialog extends StatefulWidget {
+  const _NoteDateDialog();
+
+  @override
+  State<_NoteDateDialog> createState() => _NoteDateDialogState();
+}
+
+class _NoteDateDialogState extends State<_NoteDateDialog> {
+  final _note = TextEditingController();
+  DateTime _date = DateTime.now();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          key: const Key('photoNote'),
+          controller: _note,
+          decoration: const InputDecoration(labelText: S.photoNoteField),
+        ),
+        const SizedBox(height: 12),
+        DateField(
+          label: S.dateField,
+          value: _date,
+          onChanged: (d) => setState(() => _date = d),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text(S.cancel),
+      ),
+      FilledButton(
+        onPressed: () =>
+            Navigator.of(context).pop(_NoteAndDate(_note.text.trim(), _date)),
+        child: const Text(S.save),
+      ),
+    ],
+  );
+}
+
+/// Source choice, capture, note + date, then one offline-first batch write.
+Future<void> addPhotoFlow(
+  BuildContext context,
+  WidgetRef ref, {
+  required PhotoPartyType partyType,
+  required String partyId,
+  String? movementId,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void fail(String text) =>
+      messenger.showSnackBar(SnackBar(content: Text(text)));
+
+  final source = await showModalBottomSheet<ImageSource>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera),
+            title: const Text(S.takePhoto),
+            onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library),
+            title: const Text(S.pickFromGallery),
+            onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (source == null || !context.mounted) return;
+
+  final Uint8List? raw;
+  try {
+    raw = await ref.read(photoPickerProvider)(source);
+  } catch (e) {
+    fail(S.writeFailed(describeWriteError(e)));
+    return;
+  }
+  if (raw == null || !context.mounted) return;
+
+  final meta = await _askNoteAndDate(context);
+  if (meta == null) return;
+
+  try {
+    final jpeg = await compressForUpload(raw);
+    final thumb = await makeThumb(raw);
+    final repo = ref.read(repoProvider);
+    if (repo == null) return;
+    await repo.addPhoto(
+      partyType: partyType,
+      partyId: partyId,
+      movementId: movementId,
+      note: meta.note,
+      date: meta.date,
+      jpeg: jpeg,
+      thumb: thumb,
+    );
+  } on PhotoTooLarge {
+    fail(S.photoTooLarge);
+  } on PhotoUnreadable {
+    fail(S.photoUnreadable);
+  } catch (e) {
+    fail(S.writeFailed(describeWriteError(e)));
+  }
+}

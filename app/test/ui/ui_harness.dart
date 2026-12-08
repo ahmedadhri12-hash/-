@@ -41,6 +41,9 @@ Future<void> seedUsers(FakeFirebaseFirestore db) async {
 AgencyRepository repoFor(FakeFirebaseFirestore db) =>
     AgencyRepository(db, 'owner1', seasonId: 's1');
 
+AgencyRepository repoForUid(FakeFirebaseFirestore db, String uid) =>
+    AgencyRepository(db, uid, seasonId: 's1');
+
 Future<ProviderContainer> pumpAt(
   WidgetTester tester,
   FakeFirebaseFirestore db, {

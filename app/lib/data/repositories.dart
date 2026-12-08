@@ -3,6 +3,7 @@
 // ever deleted: cancel = status 'cancelled'. DateTime <-> Timestamp conversion
 // happens here only.
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -30,6 +31,14 @@ class HistoryEntry {
     required this.at,
     required this.data,
   });
+}
+
+/// A photo's metadata with its small thumbnail (the full image lives in
+/// `photoData/{id}` and is loaded only by the viewer).
+class PhotoThumb {
+  final Photo photo;
+  final Uint8List thumb;
+  const PhotoThumb(this.photo, this.thumb);
 }
 
 /// Collections whose docs carry version/status and may be cancelled.
@@ -122,6 +131,49 @@ class AgencyRepository {
       _list(Paths.movements, Movement.fromMap);
   Stream<List<Payment>> payments() => _list(Paths.payments, Payment.fromMap);
   Stream<List<Expense>> expenses() => _list(Paths.expenses, Expense.fromMap);
+
+  /// Thumbnails of one party's photos (or one truck's), newest first. The
+  /// rules let a worker read only their own photos, and a query is allowed
+  /// only if every possible result is: so [ownOnly] (workers) adds the
+  /// `createdBy == uid` filter, or the listener is denied.
+  Stream<List<PhotoThumb>> photos(
+    PhotoPartyType partyType,
+    String partyId, {
+    String? movementId,
+    required bool ownOnly,
+  }) {
+    Query<_Json> q = _col(Paths.photos)
+        .where('partyType', isEqualTo: partyType.name)
+        .where('partyId', isEqualTo: partyId);
+    if (movementId != null) q = q.where('movementId', isEqualTo: movementId);
+    if (ownOnly) q = q.where('createdBy', isEqualTo: uid);
+    return q.snapshots().map((s) {
+      final list = [
+        for (final d in s.docs)
+          PhotoThumb(
+            Photo.fromMap(_read(d.id, d.data())),
+            _bytes(d.data()['thumb']),
+          ),
+      ]..sort((a, b) => b.photo.date.compareTo(a.photo.date));
+      return list;
+    });
+  }
+
+  static Uint8List _bytes(Object? v) =>
+      v is Blob ? v.bytes : (v is Uint8List ? v : Uint8List(0));
+
+  /// One photo's metadata (null when unknown). Single-doc get: allowed for a
+  /// worker on their own photo.
+  Future<Photo?> photo(String id) async {
+    final d = await _col(Paths.photos).doc(id).get();
+    return d.exists ? Photo.fromMap(_read(d.id, d.data()!)) : null;
+  }
+
+  /// The full JPEG of a photo, loaded only when it is opened.
+  Future<Uint8List?> photoJpeg(String id) async {
+    final d = await _col(Paths.photoData).doc(id).get();
+    return d.exists ? _bytes(d.data()!['jpeg']) : null;
+  }
 
   /// Farmer numbers ever used (the create-only guard docs). Listening keeps the
   /// collection cached for offline duplicate checks.
@@ -490,6 +542,37 @@ class AgencyRepository {
     'note': e.note,
     'truckMovementId': e.truckMovementId,
   });
+
+  // ---------------------------------------------------------------- photos
+
+  /// photos/{id} (version 1 + history, thumbnail included) and photoData/{id}
+  /// in ONE batch; the commit is not awaited (offline-first).
+  Future<String> addPhoto({
+    required PhotoPartyType partyType,
+    required String partyId,
+    String? movementId,
+    required String note,
+    required DateTime date,
+    required Uint8List jpeg,
+    required Uint8List thumb,
+  }) async {
+    final ref = _col(Paths.photos).doc();
+    final b = db.batch();
+    _create(b, Paths.photos, ref.id, {
+      'partyType': partyType.name,
+      'partyId': partyId,
+      'movementId': ?movementId,
+      'thumb': Blob(thumb),
+      'note': note,
+      'date': Timestamp.fromDate(date),
+    });
+    b.set(_col(Paths.photoData).doc(ref.id), {
+      'jpeg': Blob(jpeg),
+      'createdBy': uid,
+    });
+    _commit(b);
+    return ref.id;
+  }
 
   // ---------------------------------------------------------------- cancel
 

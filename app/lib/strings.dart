@@ -213,4 +213,18 @@ class S {
   static const pickPaymentKind = 'شكون خلّص؟';
   static const pickBoxKind = 'شنوّة الحركة؟';
   static const noFactoryBoxes = 'ما فما حتى صناديق';
+
+  // Voucher photos
+  static const photosTitle = 'صور الفيشات';
+  static const addPhoto = 'زيد صورة';
+  static const takePhoto = 'صوّر بالكاميرا';
+  static const pickFromGallery = 'اختار من الصور';
+  static const photoNoteField = 'ملاحظة';
+  static const noPhotos = 'ما فما حتى صورة';
+  static const photoCancelledTag = 'ملغاة';
+  static const confirmCancelPhoto = 'تأكيد إلغاء هذه الصورة؟';
+  static const cancelPhoto = 'ألغي الصورة';
+  static const photoTooLarge = 'الصورة كبيرة برشا، صوّر مرة أخرى';
+  static const photoUnreadable = 'ما نجمتش نقرا الصورة';
+  static const photoUnavailable = 'الصورة موش موجودة';
 }

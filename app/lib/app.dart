@@ -28,6 +28,8 @@ import 'ui/movements/movement_history_screen.dart';
 import 'ui/movements/pending_lists_screen.dart';
 import 'ui/movements/truck_completion_screen.dart';
 import 'ui/movements/truck_form_screen.dart';
+import 'ui/photos/photo_strip.dart';
+import 'ui/photos/photo_viewer_screen.dart';
 import 'ui/settings/settings_screen.dart';
 import 'ui/splash_screen.dart';
 
@@ -205,8 +207,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/farmers/:id',
-        builder: (_, st) =>
-            FarmerFileScreen(farmerId: st.pathParameters['id']!),
+        builder: (_, st) => FarmerFileScreen(
+          farmerId: st.pathParameters['id']!,
+          photosSlot: PhotoStrip(
+            partyType: PhotoPartyType.farmer,
+            partyId: st.pathParameters['id']!,
+          ),
+        ),
       ),
       GoRoute(path: '/buyers/new', builder: (_, _) => const BuyerFormScreen()),
       GoRoute(
@@ -215,7 +222,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/buyers/:id',
-        builder: (_, st) => BuyerFileScreen(buyerId: st.pathParameters['id']!),
+        builder: (_, st) => BuyerFileScreen(
+          buyerId: st.pathParameters['id']!,
+          photosSlot: PhotoStrip(
+            partyType: PhotoPartyType.buyer,
+            partyId: st.pathParameters['id']!,
+          ),
+        ),
       ),
       GoRoute(
         path: '/delivery/new',
@@ -243,6 +256,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/truck/:id/complete',
         builder: (_, st) =>
             TruckCompletionScreen(truckId: st.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/photos/:id',
+        builder: (_, st) =>
+            PhotoViewerScreen(photoId: st.pathParameters['id']!),
       ),
       GoRoute(path: '/pending', builder: (_, _) => const PendingListsScreen()),
       GoRoute(

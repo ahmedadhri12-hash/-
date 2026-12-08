@@ -249,3 +249,20 @@ String describeWriteError(Object e) {
   }
   return e.toString();
 }
+
+/// Photo thumbnails of one party (or truck), newest first. A worker's query
+/// carries `createdBy == uid` (the rules deny it otherwise).
+final photosProvider =
+    StreamProvider.family<List<PhotoThumb>, (PhotoPartyType, String, String?)>((
+      ref,
+      key,
+    ) {
+      final repo = ref.watch(repoProvider);
+      if (repo == null) return Stream.value(const []);
+      return repo.photos(
+        key.$1,
+        key.$2,
+        movementId: key.$3,
+        ownOnly: !ref.watch(isOwnerProvider),
+      );
+    });
