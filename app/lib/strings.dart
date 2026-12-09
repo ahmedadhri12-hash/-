@@ -324,6 +324,10 @@ class S {
       'حسب الأقدمية: اللي جاب الأول يتخلّص الأول.';
   static const buyerFarmersEmpty = 'حتى فلاح مازال.';
   static const farmerPaid = 'خالص';
+  static const payWhichDeliveries = 'انهو مخاطر تخلّص؟';
+  static const payDeliveriesNote =
+      'علّم على المخاطر: المبلغ يتعمّر وحدو ويتحطّ عليهم بالترتيب اللي علّمت بيه.';
+  static const noUnpaidDeliveries = 'حتى مخطر ما باقي فيه فلوس.';
   static const farmerUnpriced = 'مخطر بلا سوم';
   static String leftToPay(String money) => 'باقي $money';
   static String paidPart(String money) => 'خلّصتو $money';

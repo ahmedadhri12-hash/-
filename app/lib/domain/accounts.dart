@@ -539,43 +539,86 @@ class BuyerFarmerLine {
   bool get isPaid => unpriced == 0 && valueMillimes > 0 && leftMillimes <= 0;
 }
 
+/// How much of each delivery's value the farmer was paid, by delivery id.
+/// A payment tied to deliveries ([Payment.movementIds]) covers them first, in
+/// its order; what is left of it, and every untied payment, covers the
+/// farmer's oldest deliveries still not covered.
+Map<String, int> deliveryPaidMillimes(
+  Iterable<Movement> movements,
+  Map<String, DeliveryPrice> prices,
+  Iterable<Payment> payments,
+) {
+  final deliveries = [
+    for (final m in movements)
+      if (!m.isCancelled &&
+          m.kind == MovementKind.delivery &&
+          m.farmerId != null)
+        m,
+  ]..sort((a, b) {
+      final c = a.date.compareTo(b.date);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+  final byId = {for (final m in deliveries) m.id: m};
+  final left = {for (final m in deliveries) m.id: _deliveryValue(m, prices)};
+  final paid = {for (final m in deliveries) m.id: 0};
+  final pool = <String, int>{};
+  final farmerPays = [
+    for (final p in payments)
+      if (!p.isCancelled && p.direction == PaymentDirection.toFarmer) p,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+  for (final p in farmerPays) {
+    var amount = p.amountMillimes;
+    for (final id in p.movementIds) {
+      final m = byId[id];
+      if (m == null || m.farmerId != p.partyId || amount <= 0) continue;
+      final c = amount < left[id]! ? amount : left[id]!;
+      left[id] = left[id]! - c;
+      paid[id] = paid[id]! + c;
+      amount -= c;
+    }
+    pool[p.partyId] = (pool[p.partyId] ?? 0) + amount;
+  }
+  for (final m in deliveries) {
+    final have = pool[m.farmerId!] ?? 0;
+    if (have <= 0) continue;
+    final c = have < left[m.id]! ? have : left[m.id]!;
+    left[m.id] = left[m.id]! - c;
+    paid[m.id] = paid[m.id]! + c;
+    pool[m.farmerId!] = have - c;
+  }
+  return paid;
+}
+
+/// Value of one delivery (0 while unpriced).
+int deliveryValueMillimes(Movement m, Map<String, DeliveryPrice> prices) =>
+    _deliveryValue(m, prices);
+
 /// The farmers whose deliveries are for [buyerId] (see [Movement.forBuyerId]),
-/// oldest first. A farmer's payments cover his deliveries oldest first, over
-/// every buyer, so "paid" here means these deliveries are covered.
+/// oldest first; "paid" follows [deliveryPaidMillimes].
 List<BuyerFarmerLine> buyerFarmers(
   String buyerId,
   Iterable<Movement> movements,
   Map<String, DeliveryPrice> prices,
   Iterable<Payment> payments,
 ) {
-  final deliveries =
-      [
-        for (final m in movements)
-          if (!m.isCancelled &&
-              m.kind == MovementKind.delivery &&
-              m.farmerId != null)
-            m,
-      ]..sort((a, b) {
-        final c = a.date.compareTo(b.date);
-        return c != 0 ? c : a.id.compareTo(b.id);
-      });
-  final paidLeft = <String, int>{};
-  for (final p in payments) {
-    if (p.isCancelled || p.direction != PaymentDirection.toFarmer) continue;
-    paidLeft[p.partyId] = (paidLeft[p.partyId] ?? 0) + p.amountMillimes;
-  }
+  final paid = deliveryPaidMillimes(movements, prices, payments);
+  final mine = [
+    for (final m in movements)
+      if (!m.isCancelled &&
+          m.kind == MovementKind.delivery &&
+          m.farmerId != null &&
+          m.forBuyerId == buyerId)
+        m,
+  ]..sort((a, b) {
+      final c = a.date.compareTo(b.date);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
   final lines = <String, BuyerFarmerLine>{};
-  for (final m in deliveries) {
-    final f = m.farmerId!;
-    final value = _deliveryValue(m, prices);
-    final left = paidLeft[f] ?? 0;
-    final covered = value < left ? value : left;
-    paidLeft[f] = left - covered;
-    if (m.forBuyerId != buyerId) continue;
-    final l = lines.putIfAbsent(f, () => BuyerFarmerLine(f, m.date));
+  for (final m in mine) {
+    final l = lines.putIfAbsent(m.farmerId!, () => BuyerFarmerLine(m.farmerId!, m.date));
     l.netGrams += m.netGrams ?? 0;
-    l.valueMillimes += value;
-    l.paidMillimes += covered;
+    l.valueMillimes += _deliveryValue(m, prices);
+    l.paidMillimes += paid[m.id] ?? 0;
     if (!prices.containsKey(m.id)) l.unpriced++;
   }
   return lines.values.toList()

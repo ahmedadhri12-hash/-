@@ -94,9 +94,7 @@ Future<void> _pick(
 }
 
 Future<void> _menu(WidgetTester t, Finder row, String action) async {
-  await t.tap(
-    find.descendant(of: row, matching: find.byIcon(Icons.more_vert)),
-  );
+  await t.tap(find.descendant(of: row, matching: find.byIcon(Icons.more_vert)));
   await t.pumpAndSettle();
   await t.tap(find.text(action));
   await t.pumpAndSettle();
@@ -163,6 +161,85 @@ void main() {
     // Back on the farmer file: nothing left to pay.
     expect(find.text(S.iOweHim), findsOneWidget);
     expect(find.text('0.000 د'), findsOneWidget);
+  });
+
+  testWidgets('pay a chosen delivery: the newer one, not the oldest', (
+    tester,
+  ) async {
+    final s = await _seeded();
+    final repo = repoFor(s.db);
+    final newer = await repo.addMovement(
+      Movement(
+        id: '',
+        kind: MovementKind.delivery,
+        date: DateTime.now().add(const Duration(minutes: 1)),
+        seasonId: 's1',
+        farmerId: s.farmer,
+        buyerId: s.factory,
+        boxCount: 0,
+        tareGrams: 0,
+        grossGrams: 200000,
+        variety: 'مجبودة',
+        createdBy: 'owner1',
+      ),
+      price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 1000),
+    );
+    final oldest =
+        (await s.db
+                .collection('movements')
+                .where('grossGrams', isEqualTo: 346800)
+                .get())
+            .docs
+            .single
+            .id;
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpAt(
+      tester,
+      s.db,
+      uid: 'owner1',
+      location: '/money/payments/new?party=${s.farmer}',
+    );
+    expect(find.byKey(Key('payDelivery:$oldest')), findsOneWidget);
+    await tester.tap(find.byKey(Key('payDelivery:$newer')));
+    await tester.pumpAndSettle();
+    // Amount filled with what is left on it: 200 kg x 1 د.
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('amount')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .controller!
+          .text,
+      '200',
+    );
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final p = (await s.db.collection('payments').get()).docs.single;
+    expect(p['movementIds'], [newer]);
+    expect(p['amountMillimes'], 200000);
+    // Farmer file: the newer is paid, the oldest still has all left.
+    await pumpAt(tester, s.db, uid: 'owner1', location: '/farmers/${s.farmer}');
+    expect(
+      tester.widget<Text>(find.byKey(Key('deliveryPaid:$newer'))).data,
+      S.farmerPaid,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(Key('deliveryPaid:$oldest'))).data,
+      S.leftToPay('862.000 د'),
+    );
+    // The form no longer offers the paid one.
+    await pumpAt(
+      tester,
+      s.db,
+      uid: 'owner1',
+      location: '/money/payments/new?party=${s.farmer}',
+    );
+    expect(find.byKey(Key('payDelivery:$newer')), findsNothing);
   });
 
   testWidgets('buyer file pays fromBuyer; amount must be positive', (
@@ -235,9 +312,19 @@ void main() {
     tester,
   ) async {
     final s = await _seeded();
-    await pumpAt(tester, s.db, uid: 'worker1', location: '/farmers/${s.farmer}');
+    await pumpAt(
+      tester,
+      s.db,
+      uid: 'worker1',
+      location: '/farmers/${s.farmer}',
+    );
     expect(find.text(S.payFarmer), findsNothing);
-    await pumpAt(tester, s.db, uid: 'worker1', location: '/buyers/${s.factory}');
+    await pumpAt(
+      tester,
+      s.db,
+      uid: 'worker1',
+      location: '/buyers/${s.factory}',
+    );
     expect(find.text(S.factoryPaidMe), findsNothing);
     await pumpAt(
       tester,

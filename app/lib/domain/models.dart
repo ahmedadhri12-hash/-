@@ -474,6 +474,10 @@ class Payment {
   final String note;
   final String status;
   final String seasonId;
+
+  /// To a farmer: the deliveries this payment is for, in the order it covers
+  /// them. Empty: not tied to any (covers his oldest unpaid ones).
+  final List<String> movementIds;
   const Payment({
     required this.id,
     required this.direction,
@@ -483,6 +487,7 @@ class Payment {
     this.note = '',
     this.status = 'active',
     required this.seasonId,
+    this.movementIds = const [],
   });
 
   bool get isCancelled => status == 'cancelled';
@@ -496,6 +501,9 @@ class Payment {
         note: (m['note'] as String?) ?? '',
         status: (m['status'] as String?) ?? 'active',
         seasonId: m['seasonId'] as String,
+        movementIds: [
+          for (final id in (m['movementIds'] as List?) ?? const []) id as String,
+        ],
       );
 
   Map<String, dynamic> toMap() => {
@@ -507,6 +515,7 @@ class Payment {
         'note': note,
         'status': status,
         'seasonId': seasonId,
+        if (movementIds.isNotEmpty) 'movementIds': movementIds,
       };
 
   @override
@@ -519,7 +528,8 @@ class Payment {
       other.date == date &&
       other.note == note &&
       other.status == status &&
-      other.seasonId == seasonId;
+      other.seasonId == seasonId &&
+      other.movementIds.join('|') == movementIds.join('|');
   @override
   int get hashCode =>
       Object.hash(id, direction, partyId, amountMillimes, date, note, status, seasonId);

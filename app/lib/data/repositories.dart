@@ -811,6 +811,7 @@ class AgencyRepository {
     'amountMillimes': p.amountMillimes,
     'date': Timestamp.fromDate(p.date),
     'note': p.note,
+    'movementIds': p.movementIds.isEmpty ? null : p.movementIds,
   });
 
   Future<void> updateExpense(Expense e) => _amend(Paths.expenses, e.id, {

@@ -838,4 +838,46 @@ void main() {
     expect(x.unpriced, 1);
     expect(x.isPaid, isFalse);
   });
+
+  test('deliveryPaidMillimes: tied payments first, in their order', () {
+    Movement d(String id, int day) => Movement(
+      id: id,
+      kind: MovementKind.delivery,
+      date: DateTime(2026, 12, day),
+      seasonId: 's1',
+      farmerId: 'A',
+      buyerId: 'W',
+      boxCount: 0,
+      tareGrams: 0,
+      grossGrams: 1000000,
+      createdBy: 'u1',
+    );
+    final ms = [d('old', 1), d('mid', 2), d('new', 3)];
+    final prices = {
+      for (final id in ['old', 'mid', 'new'])
+        id: DeliveryPrice(movementId: id, buyPriceMillimesPerKg: 1000),
+    };
+    Payment p(int amt, List<String> ids) => Payment(
+      id: 'p$amt',
+      direction: PaymentDirection.toFarmer,
+      partyId: 'A',
+      amountMillimes: amt,
+      date: DateTime(2026, 12, 4),
+      seasonId: 's1',
+      movementIds: ids,
+    );
+    // 1500 on [new, mid]: new full, mid half. 700 untied: oldest first.
+    final r = deliveryPaidMillimes(ms, prices, [
+      p(1500000, ['new', 'mid']),
+      p(700000, []),
+    ]);
+    expect(r, {'old': 700000, 'mid': 500000, 'new': 1000000});
+    // Overpaying a tied delivery spills over to the oldest.
+    expect(
+      deliveryPaidMillimes(ms, prices, [
+        p(1200000, ['new']),
+      ]),
+      {'old': 200000, 'mid': 0, 'new': 1000000},
+    );
+  });
 }

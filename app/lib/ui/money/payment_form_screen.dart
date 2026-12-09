@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../domain/accounts.dart';
 import '../../domain/models.dart';
+import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
@@ -30,6 +32,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
   bool _initialized = false;
   bool _showErrors = false;
   bool _saving = false;
+
+  /// To a farmer: the deliveries ticked, in the order they were ticked.
+  final List<String> _picked = [];
+  bool _amountTouched = false;
 
   bool get _editing => widget.editId != null;
 
@@ -81,6 +87,9 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
       date: _date,
       note: _note.text.trim(),
       seasonId: '',
+      movementIds: direction == PaymentDirection.toFarmer
+          ? List.of(_picked)
+          : const [],
     );
     try {
       if (_editing) {
@@ -100,6 +109,88 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     _back(payment);
+  }
+
+  /// The farmer's deliveries still not paid (and those of this payment), with
+  /// what is left on each without counting this payment.
+  List<Widget> _deliveriesPart(String farmerId, Payment? existing) {
+    final movements = ref.watch(movementsProvider).value ?? const <Movement>[];
+    final prices =
+        ref.watch(deliveryPricesProvider).value ??
+        const <String, DeliveryPrice>{};
+    final payments = [
+      for (final p in ref.watch(paymentsProvider).value ?? const <Payment>[])
+        if (p.id != existing?.id) p,
+    ];
+    final buyers = {
+      for (final b in ref.watch(buyersProvider).value ?? const <Buyer>[])
+        b.id: b.name,
+    };
+    final paid = deliveryPaidMillimes(movements, prices, payments);
+    final left = <String, int>{};
+    final rows = [
+      for (final m in movements)
+        if (!m.isCancelled &&
+            m.kind == MovementKind.delivery &&
+            m.farmerId == farmerId)
+          m,
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    final shown = [
+      for (final m in rows)
+        if ((left[m.id] =
+                    deliveryValueMillimes(m, prices) - (paid[m.id] ?? 0)) >
+                0 ||
+            _picked.contains(m.id))
+          m,
+    ];
+    void toggle(String id, bool on) => setState(() {
+      on ? _picked.add(id) : _picked.remove(id);
+      if (!_amountTouched) {
+        final sum = _picked.fold<int>(0, (a, id) => a + (left[id] ?? 0));
+        _amount.text = sum > 0 ? dinarsText(sum) : '';
+      }
+    });
+    const muted = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 13,
+      color: AppColors.muted,
+    );
+    return [
+      const SizedBox(height: 16),
+      const Text(
+        S.payWhichDeliveries,
+        style: TextStyle(
+          fontFamily: appFontFamily,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        shown.isEmpty ? S.noUnpaidDeliveries : S.payDeliveriesNote,
+        style: muted,
+      ),
+      for (final m in shown)
+        CheckboxListTile(
+          key: Key('payDelivery:${m.id}'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _picked.contains(m.id),
+          onChanged: (v) => toggle(m.id, v ?? false),
+          title: Text(
+            [
+              formatDayMonth(m.date),
+              ?buyers[m.forBuyerId],
+              ?m.variety,
+            ].join(' · '),
+          ),
+          subtitle: Text(
+            '${formatKg(m.netGrams ?? 0)} · '
+            '${S.leftToPay(formatMoney(left[m.id]! < 0 ? 0 : left[m.id]!))}',
+            style: muted,
+          ),
+        ),
+    ];
   }
 
   @override
@@ -150,6 +241,8 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
         _amount.text = dinarsText(existing.amountMillimes);
         _note.text = existing.note;
         _date = existing.date;
+        _picked.addAll(existing.movementIds);
+        _amountTouched = true;
       }
     }
     final partyName = farmer != null
@@ -177,8 +270,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
               controller: _amount,
               label: S.amountField,
               errorText: _amountError,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _amountTouched = true),
             ),
+            if (direction == PaymentDirection.toFarmer)
+              ..._deliveriesPart(partyId, existing),
             const SizedBox(height: 12),
             DateField(
               key: const Key('date'),

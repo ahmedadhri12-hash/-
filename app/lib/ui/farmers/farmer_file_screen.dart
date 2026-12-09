@@ -54,6 +54,7 @@ class FarmerFileScreen extends ConsumerWidget {
       final b = allBuyers.where((x) => x.id == o).firstOrNull;
       return b == null ? (names[o] ?? '') : boxOwnerLabel(b);
     }
+
     final deliveries =
         movements
             .where(
@@ -78,6 +79,9 @@ class FarmerFileScreen extends ConsumerWidget {
     final payments = isOwner
         ? ref.watch(paymentsProvider).value ?? const <Payment>[]
         : const <Payment>[];
+    final deliveryPaid = isOwner
+        ? deliveryPaidMillimes(movements, prices, payments)
+        : const <String, int>{};
 
     return Scaffold(
       appBar: AppBar(
@@ -222,6 +226,7 @@ class FarmerFileScreen extends ConsumerWidget {
                     movement: deliveries[i],
                     isOwner: isOwner,
                     price: prices[deliveries[i].id],
+                    paid: deliveryPaid[deliveries[i].id] ?? 0,
                   ),
             ],
           ),
@@ -256,8 +261,11 @@ class _DeliveryLines extends StatelessWidget {
     required this.movement,
     required this.isOwner,
     required this.price,
+    this.paid = 0,
   });
 
+  /// Owner: what the farmer was paid on this delivery.
+  final int paid;
   final int index;
   final Movement movement;
   final bool isOwner;
@@ -312,6 +320,22 @@ class _DeliveryLines extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+        if (isOwner && !movement.isCancelled && value != null && value > 0)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Text(
+              paid >= value
+                  ? S.farmerPaid
+                  : S.leftToPay(formatMoney(value - paid)),
+              key: Key('deliveryPaid:${movement.id}'),
+              style: TextStyle(
+                fontFamily: appFontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: paid >= value ? AppColors.positive : AppColors.negative,
+              ),
+            ),
           ),
         const Divider(height: 12),
       ],
