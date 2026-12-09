@@ -80,6 +80,8 @@ class S {
   static const addFarmer = 'زيد فلاح';
   static const addBuyer = 'زيد مشتري';
   static const searchFarmers = 'قلّب بالنومرو ولا الاسم';
+  static const homeSearchHint = 'قلّب: نومرو فلاح، اسم ولا تليفون';
+  static const searchNothing = 'ما لقيت حتى شي';
   static const noFarmers = 'ما فما حتى فلاح';
   static const noBuyers = 'ما فما حتى مشتري';
   static const farmerNumber = 'نومرو';

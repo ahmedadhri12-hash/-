@@ -10,6 +10,7 @@ import '../../strings.dart';
 import '../../theme.dart';
 import '../boxes/boxes_screen.dart';
 import '../widgets/box_color.dart';
+import 'home_search.dart';
 import '../export/export_actions.dart';
 import '../widgets/stat_card.dart';
 
@@ -113,6 +114,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: [
+          const HomeSearch(),
           _PeriodChips(
             selected: _period,
             onSelected: (p) => setState(() => _period = p),

@@ -303,6 +303,42 @@ void main() {
     );
   });
 
+  testWidgets('search: hits as you type; a tap or Enter opens the page', (
+    tester,
+  ) async {
+    final db = await _scenario();
+    final c = await pumpAt(tester, db, uid: 'worker1', location: '/');
+    await tester.enterText(find.byKey(const Key('homeSearch')), '17');
+    await tester.pump();
+    final hit = find.descendant(
+      of: find.byKey(const Key('searchResults')),
+      matching: find.text(S.farmerPick(17, 'محمد بن علي')),
+    );
+    expect(hit, findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(_location(c), startsWith('/farmers/'));
+
+    c.read(routerProvider).go('/');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('homeSearch')), 'الواحة');
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('searchResults')),
+        matching: find.text('معمل الواحة'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_location(c), startsWith('/buyers/'));
+
+    c.read(routerProvider).go('/');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('homeSearch')), '999');
+    await tester.pump();
+    expect(find.text(S.searchNothing), findsOneWidget);
+  });
+
   testWidgets('the title is the agency name the owner set', (tester) async {
     final db = await _scenario();
     await db.doc('settings/app').update({'agencyName': 'وكالة النخلة'});
