@@ -329,4 +329,96 @@ void main() {
     expect(truckNetAfterLabourMillimes('t1', prices, ex), 3000000 - 1000);
     expect(truckNetAfterLabourMillimes('none', prices, ex), 0);
   });
+
+  group('flow per grade', () {
+    test('in and out inside the period, left up to its end', () {
+      final ms = [
+        // Before the period: counts in "left" only.
+        mv(
+          MovementKind.delivery,
+          farmer: 'A',
+          gross: 400,
+          boxes: 0,
+          tare: 0,
+          variety: 'مجبودة',
+          date: DateTime(2026, 11, 20),
+        ),
+        mv(
+          MovementKind.delivery,
+          farmer: 'A',
+          gross: 1000,
+          boxes: 0,
+          tare: 0,
+          variety: 'صنف أول',
+          date: DateTime(2026, 12, 5),
+        ),
+        mv(
+          MovementKind.delivery,
+          farmer: 'A',
+          gross: 300,
+          boxes: 0,
+          tare: 0,
+          variety: 'مجبودة',
+          date: DateTime(2026, 12, 6),
+        ),
+        mv(
+          MovementKind.shipment,
+          buyer: 'F',
+          gross: 600,
+          boxes: 0,
+          tare: 0,
+          date: DateTime(2026, 12, 7),
+          lines: [
+            const VarietyLine(variety: 'صنف أول', agencyNetGrams: 450),
+            const VarietyLine(variety: 'مجبودة', agencyNetGrams: 150),
+          ],
+        ),
+        // A truck without lines is not split by grade.
+        mv(
+          MovementKind.shipment,
+          buyer: 'F',
+          gross: 70,
+          boxes: 0,
+          tare: 0,
+          date: DateTime(2026, 12, 7),
+        ),
+        mv(
+          MovementKind.delivery,
+          farmer: 'A',
+          gross: 999,
+          boxes: 0,
+          tare: 0,
+          variety: 'صنف أول',
+          status: 'cancelled',
+          date: DateTime(2026, 12, 5),
+        ),
+        // After the period: ignored.
+        mv(
+          MovementKind.delivery,
+          farmer: 'A',
+          gross: 50,
+          boxes: 0,
+          tare: 0,
+          variety: 'صنف أول',
+          date: DateTime(2027, 1, 2),
+        ),
+      ];
+      final f = datesFlowByVariety(
+        ms,
+        DateRange(
+          from: DateTime(2026, 12, 1),
+          to: DateTime(2026, 12, 31, 23, 59),
+        ),
+      );
+      expect(f.keys, unorderedEquals(['صنف أول', 'مجبودة']));
+      expect(
+        f['صنف أول'],
+        const VarietyFlow(inGrams: 1000, outGrams: 450, leftGrams: 550),
+      );
+      expect(
+        f['مجبودة'],
+        const VarietyFlow(inGrams: 300, outGrams: 150, leftGrams: 550),
+      );
+    });
+  });
 }

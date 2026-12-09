@@ -24,12 +24,15 @@ double? parseNumber(String input) {
 int kgToGrams(double kg) => (kg * 1000).round();
 
 /// Up to 1 decimal, `.` separator, suffix ` كغ`.
-String formatKg(int grams) {
+String formatKg(int grams) => '${formatKgNumber(grams)} كغ';
+
+/// [formatKg] without the unit, for tables whose header names it.
+String formatKgNumber(int grams) {
   final sign = grams < 0 ? '-' : '';
   final tenths = (grams.abs() / 100).round();
   final whole = tenths ~/ 10;
   final frac = tenths % 10;
-  return '$sign$whole${frac == 0 ? '' : '.$frac'} كغ';
+  return '$sign$whole${frac == 0 ? '' : '.$frac'}';
 }
 
 int dinarsToMillimes(double d) => (d * 1000).round();

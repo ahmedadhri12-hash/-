@@ -246,12 +246,36 @@ void main() {
       expect(_in('datesOut', '10000 كغ'), findsOneWidget);
       // The owner asked to drop the overall "left" total.
       expect(find.byKey(const Key('datesLeft')), findsNothing);
-      expect(find.text(S.datesLeftByVariety), findsOneWidget);
-      // The truck has no variety lines: the per-variety rows say so.
+      // Per grade: in, out and left in one row.
+      final row = find.byKey(const ValueKey('variety:صنف أول'));
+      expect(row, findsOneWidget);
+      expect(find.text(S.datesByVariety), findsOneWidget);
+      expect(find.text(S.varietyCol), findsOneWidget);
+      Finder inTable(String t) => find.descendant(
+        of: find.byKey(const Key('varietyTable')),
+        matching: find.text(t),
+      );
+      expect(inTable('855'), findsNWidgets(2)); // in and left
+      expect(inTable('0'), findsOneWidget); // out (truck has no lines)
+      // The truck has no variety lines: the card says so.
       expect(find.text(S.unlinedTrucks), findsOneWidget);
       expect(_in('unlinedTrucks', '10000 كغ'), findsOneWidget);
     },
   );
+
+  testWidgets('the title is the agency name the owner set', (tester) async {
+    final db = await _scenario();
+    await db.doc('settings/app').update({'agencyName': 'وكالة النخلة'});
+    await pumpAt(tester, db, uid: 'owner1', location: '/');
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('وكالة النخلة'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(S.appTitle), findsNothing);
+  });
 
   testWidgets('worker: boxes and dates only, three buttons, no money', (
     tester,

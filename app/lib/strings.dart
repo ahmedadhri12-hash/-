@@ -83,8 +83,7 @@ class S {
   static const noFarmers = 'ما فما حتى فلاح';
   static const noBuyers = 'ما فما حتى مشتري';
   static const farmerNumber = 'نومرو';
-  static String farmerHeader(int number, String name) =>
-      'نومرو $number — $name';
+  static String farmerHeader(int number, String name) => '$number — $name';
   static const name = 'الاسم';
   static const phone = 'التليفون';
   static const address = 'العنوان';
@@ -216,7 +215,9 @@ class S {
   static const datesCardTitle = 'التمر';
   static const datesIn = 'دخل';
   static const datesOut = 'خرج';
-  static const datesLeftByVariety = 'الباقي حسب الصنف';
+  static const datesByVariety = 'حسب الصنف (كغ)';
+  static const varietyCol = 'الصنف';
+  static const datesLeftCol = 'باقي';
   static const received = 'وصلني';
   static const factoriesOweMe = 'نسال المعامل';
   static const paidOut = 'عطيت';

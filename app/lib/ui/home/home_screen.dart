@@ -9,6 +9,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../boxes/boxes_screen.dart';
+import '../export/export_actions.dart';
 import '../widgets/stat_card.dart';
 
 enum _Period { today, week, month, season }
@@ -81,7 +82,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(S.appTitle),
+            Text(
+              agencyNameOf(ref.watch(sessionProvider).settings),
+              overflow: TextOverflow.ellipsis,
+            ),
             if (season != null && season.name.isNotEmpty)
               Text(
                 season.name,
@@ -123,7 +127,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             )
           else
             _boxesCard(summary, names),
-          _datesCard(summary, upTo),
+          _datesCard(summary, upTo, range),
           if (isOwner) OwnerSections(range: range, movements: movements),
           _buttons(context, isOwner),
         ],
@@ -204,11 +208,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _datesCard(Summary summary, List<Movement> upTo) {
-    final byVariety = datesStockGrams(upTo).entries
-        .where((e) => e.value != 0)
-        .toList();
+  Widget _datesCard(Summary summary, List<Movement> upTo, DateRange range) {
+    final flow = datesFlowByVariety(upTo, range);
+    final order = ref.watch(sessionProvider).settings?.varieties ?? const [];
+    int rank(String v) {
+      final i = order.indexOf(v);
+      return i < 0 ? order.length : i;
+    }
+
+    final grades = flow.keys.toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
     final unlined = unlinedShipmentGrams(upTo);
+    final head = Theme.of(context).textTheme.labelMedium
+        ?.copyWith(color: AppColors.muted);
+    Widget cell(String text, {TextStyle? style, bool start = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+      child: Text(
+        text,
+        style: style,
+        textAlign: start ? TextAlign.start : TextAlign.center,
+      ),
+    );
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -231,35 +252,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 value: formatKg(summary.datesOutGrams),
               ),
             ),
-            if (byVariety.isNotEmpty || unlined != 0) ...[
-              const SizedBox(height: 6),
+            if (grades.isNotEmpty) ...[
+              const SizedBox(height: 8),
               Text(
-                S.datesLeftByVariety,
+                S.datesByVariety,
                 style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(color: AppColors.primary),
               ),
-            ],
-            for (final e in byVariety)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16),
-                child: LabelValueRow(
-                  label: e.key,
-                  value: formatKg(e.value),
-                  valueColor: AppColors.muted,
-                ),
+              const SizedBox(height: 4),
+              Table(
+                key: const Key('varietyTable'),
+                columnWidths: const {
+                  0: FlexColumnWidth(1.6),
+                  1: FlexColumnWidth(),
+                  2: FlexColumnWidth(),
+                  3: FlexColumnWidth(),
+                },
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                children: [
+                  TableRow(
+                    decoration: const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: Colors.black12)),
+                    ),
+                    children: [
+                      cell(S.varietyCol, style: head, start: true),
+                      cell(S.datesIn, style: head),
+                      cell(S.datesOut, style: head),
+                      cell(S.datesLeftCol, style: head),
+                    ],
+                  ),
+                  for (final g in grades)
+                    TableRow(
+                      children: [
+                        KeyedSubtree(
+                          key: ValueKey('variety:$g'),
+                          child: cell(g, start: true),
+                        ),
+                        cell(formatKgNumber(flow[g]!.inGrams)),
+                        cell(formatKgNumber(flow[g]!.outGrams)),
+                        cell(
+                          formatKgNumber(flow[g]!.leftGrams),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                ],
               ),
-            // Trucks without variety lines leave the rows above too high;
-            // say by how much instead of guessing their varieties.
+            ],
+            // Trucks without variety lines are not in the table; say by how
+            // much its "out" and "left" are off instead of guessing.
             if (unlined != 0)
               KeyedSubtree(
                 key: const Key('unlinedTrucks'),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 16),
-                  child: LabelValueRow(
-                    label: S.unlinedTrucks,
-                    value: formatKg(unlined),
-                    valueColor: AppColors.muted,
-                  ),
+                child: LabelValueRow(
+                  label: S.unlinedTrucks,
+                  value: formatKg(unlined),
+                  valueColor: AppColors.muted,
                 ),
               ),
           ],

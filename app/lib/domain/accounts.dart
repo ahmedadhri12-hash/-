@@ -160,6 +160,63 @@ Map<String, int> datesStockGrams(Iterable<Movement> movements) {
   return out;
 }
 
+/// One grade's dates: in and out during a period, and what is left at its end.
+class VarietyFlow {
+  final int inGrams;
+  final int outGrams;
+  final int leftGrams;
+  const VarietyFlow({
+    required this.inGrams,
+    required this.outGrams,
+    required this.leftGrams,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is VarietyFlow &&
+      other.inGrams == inGrams &&
+      other.outGrams == outGrams &&
+      other.leftGrams == leftGrams;
+  @override
+  int get hashCode => Object.hash(inGrams, outGrams, leftGrams);
+}
+
+/// Per grade: delivery net in and truck variety lines out within [range];
+/// left = everything up to [range].to (as [datesStockGrams]). Grades with
+/// nothing to show are left out; trucks without lines are not split.
+Map<String, VarietyFlow> datesFlowByVariety(
+  Iterable<Movement> movements,
+  DateRange range,
+) {
+  final inG = <String, int>{}, outG = <String, int>{}, left = <String, int>{};
+  void add(Map<String, int> m, String k, int v) => m[k] = (m[k] ?? 0) + v;
+  for (final m in movements) {
+    if (m.isCancelled || m.date.isAfter(range.to)) continue;
+    final inRange = range.contains(m.date);
+    if (m.kind == MovementKind.delivery) {
+      final net = m.netGrams;
+      if (net == null) continue;
+      final v = m.variety ?? allVarieties;
+      add(left, v, net);
+      if (inRange) add(inG, v, net);
+    } else if (m.kind == MovementKind.shipment) {
+      for (final l in m.varietyLines ?? const <VarietyLine>[]) {
+        add(left, l.variety, -l.agencyNetGrams);
+        if (inRange) add(outG, l.variety, l.agencyNetGrams);
+      }
+    }
+  }
+  return {
+    for (final k in {...inG.keys, ...outG.keys, ...left.keys})
+      if ((inG[k] ?? 0) != 0 || (outG[k] ?? 0) != 0 || (left[k] ?? 0) != 0)
+        k: VarietyFlow(
+          inGrams: inG[k] ?? 0,
+          outGrams: outG[k] ?? 0,
+          leftGrams: left[k] ?? 0,
+        ),
+  };
+}
+
 /// Agency net of the active trucks saved without variety lines: they lower
 /// [totalStockGrams] but no per-variety row of [datesStockGrams].
 int unlinedShipmentGrams(Iterable<Movement> movements) {
