@@ -1,4 +1,5 @@
 import 'package:date_agency/domain/models.dart';
+import 'package:date_agency/domain/staff.dart';
 import 'package:date_agency/strings.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,5 +117,65 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chief:worker1')));
     await tester.pumpAndSettle();
     expect((await db.doc('users/worker1').get())['role'], Role.chief.name);
+  });
+
+  testWidgets('«خلّصت» records the rest as an expense and resets the unpaid', (
+    tester,
+  ) async {
+    final db = await _seeded();
+    final repo = repoFor(db);
+    final id = await repo.addStaff(name: 'علي');
+    await repo.setStaffRate(id, 30000);
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final a = await repo.checkIn(id, at: day.add(const Duration(minutes: 10)));
+    await repo.setShiftTimes(
+      a,
+      day.add(const Duration(minutes: 10)),
+      day.add(const Duration(hours: 8, minutes: 10)),
+    );
+    await pumpAt(tester, db, uid: 'owner1', location: '/staff');
+    // The advance is an expense the same day.
+    await tester.tap(find.byKey(ValueKey('advance:$id')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('advanceAmount')), '10');
+    await tester.tap(find.byKey(const Key('saveAdvance')));
+    await tester.pumpAndSettle();
+    var exps = (await db.collection('expenses').get()).docs;
+    expect(exps.single['amountMillimes'], 10000);
+    expect(exps.single['category'], staffPayCategory);
+    expect(exps.single['staffId'], id);
+
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('unpaid:$id')),
+        matching: find.text('20.000 د'),
+      ),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(ValueKey('pay:$id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('pay:$id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmPay')));
+    await tester.pumpAndSettle();
+    exps = (await db.collection('expenses').get()).docs;
+    final paid = exps.singleWhere((e) => e.data()['paidUntil'] != null);
+    expect(paid['amountMillimes'], 20000);
+    expect(paid['staffId'], id);
+    expect(paid['category'], staffPayCategory);
+    final settings = (await db.doc('settings/app').get()).data()!;
+    expect(settings['expenseCategories'], contains(staffPayCategory));
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('unpaid:$id')),
+        matching: find.text('0.000 د'),
+      ),
+      findsOneWidget,
+    );
+    final btn = tester.widget<ButtonStyleButton>(
+      find.byKey(ValueKey('pay:$id')),
+    );
+    expect(btn.onPressed, isNull);
   });
 }

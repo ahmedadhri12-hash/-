@@ -431,6 +431,12 @@ class Expense {
   final String? truckMovementId;
   final String status;
   final String seasonId;
+
+  /// Set on a permanent worker's pay ([paidUntil] set) or advance.
+  final String? staffId;
+
+  /// On a worker's pay: the moment up to which his work is paid.
+  final DateTime? paidUntil;
   const Expense({
     required this.id,
     required this.category,
@@ -440,6 +446,8 @@ class Expense {
     this.truckMovementId,
     this.status = 'active',
     required this.seasonId,
+    this.staffId,
+    this.paidUntil,
   });
 
   bool get isCancelled => status == 'cancelled';
@@ -453,6 +461,8 @@ class Expense {
         truckMovementId: m['truckMovementId'] as String?,
         status: (m['status'] as String?) ?? 'active',
         seasonId: m['seasonId'] as String,
+        staffId: m['staffId'] as String?,
+        paidUntil: m['paidUntil'] as DateTime?,
       );
 
   Map<String, dynamic> toMap() => {
@@ -464,6 +474,8 @@ class Expense {
         'truckMovementId': truckMovementId,
         'status': status,
         'seasonId': seasonId,
+        'staffId': staffId,
+        'paidUntil': paidUntil,
       };
 
   @override
@@ -476,10 +488,12 @@ class Expense {
       other.note == note &&
       other.truckMovementId == truckMovementId &&
       other.status == status &&
-      other.seasonId == seasonId;
+      other.seasonId == seasonId &&
+      other.staffId == staffId &&
+      other.paidUntil == paidUntil;
   @override
-  int get hashCode => Object.hash(
-      id, category, amountMillimes, date, note, truckMovementId, status, seasonId);
+  int get hashCode => Object.hash(id, category, amountMillimes, date, note,
+      truckMovementId, status, seasonId, staffId, paidUntil);
 }
 
 /// Photo metadata; the binary data is not part of the model.

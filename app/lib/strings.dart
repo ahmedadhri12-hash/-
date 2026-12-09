@@ -237,6 +237,18 @@ class S {
   static const advancesTaken = 'التسبقات';
   static const netPay = 'باقي يتخلص';
   static const addAdvance = 'تسبقة';
+  static const unpaidTitle = 'مازال ما تخلّصش';
+  static String unpaidSince(String day) => 'مازال ما تخلّصش (من $day)';
+  static const payStaff = 'خلّصت';
+  static const payOpenShift = 'فما بوانتاج مازال مفتوح: سكّرو قبل ما تخلّص';
+  static const payAdvancesCover = 'التسبقات تغطّي السالير، ما فما شي يتخلّص';
+  static const payNothing = 'ما فما شي يتخلّص';
+  static String payConfirm(String name, String money) => 'تخلّص $name $money؟';
+  static const payConfirmNote =
+      'يتسجّل مصروف «سالير الخدّامة القارين»، والخدّام يولّي خالص لين توّا.';
+  static String payNote(String name, String period) =>
+      'سالير — $name ($period)';
+  static String lastPaid(String day) => 'آخر خلاص: $day';
   static const amountDinars = 'المبلغ (د)';
   static const shiftEdit = 'تصليح الوقت';
   static const shiftIn = 'وقت الدخول';

@@ -1,6 +1,7 @@
 // Permanent workers (no app account), their attendance and their pay.
 // Pure Dart. Money in millimes; durations in minutes.
 import 'accounts.dart';
+import 'models.dart' show Expense;
 
 /// A permanent worker: a name the chief marks in and out. No account.
 class Staff {
@@ -164,5 +165,76 @@ StaffPay staffPay(
     minutes: minutes,
     grossMillimes: gross,
     advancesMillimes: adv,
+  );
+}
+
+/// Expense category of permanent workers' pay and advances.
+const staffPayCategory = 'سالير الخدّامة القارين';
+
+/// What a worker is owed since he was last paid.
+class StaffUnpaid {
+  /// When he was last paid up to; null if never paid.
+  final DateTime? since;
+
+  /// His pay for the shifts after [since], minus the advances after [since].
+  final StaffPay pay;
+
+  /// A shift of his has no out time yet: pay him once it is closed.
+  final bool openShift;
+  const StaffUnpaid({
+    required this.since,
+    required this.pay,
+    required this.openShift,
+  });
+}
+
+/// The latest [Expense.paidUntil] of [staffId]'s active pay expenses.
+DateTime? lastPaidUntil(String staffId, Iterable<Expense> expenses) {
+  DateTime? last;
+  for (final e in expenses) {
+    final u = e.paidUntil;
+    if (e.isCancelled || e.staffId != staffId || u == null) continue;
+    if (last == null || u.isAfter(last)) last = u;
+  }
+  return last;
+}
+
+/// [staffId]'s pay since his last pay (see [lastPaidUntil]) up to [now]:
+/// shifts that started, and advances dated, after it. Advances above the
+/// earned pay give a negative net, carried until he has earned more.
+StaffUnpaid staffUnpaid(
+  String staffId, {
+  required Iterable<Attendance> attendance,
+  required Iterable<Advance> advances,
+  required Iterable<Expense> expenses,
+  required int dayRateMillimes,
+  required int dayMinutes,
+  required DateTime now,
+}) {
+  final since = lastPaidUntil(staffId, expenses);
+  final range = DateRange(
+    from: since == null
+        ? DateTime(1970)
+        : since.add(const Duration(milliseconds: 1)),
+    to: now,
+  );
+  final open = attendance.any(
+    (a) =>
+        !a.isCancelled &&
+        a.staffId == staffId &&
+        a.outAt == null &&
+        range.contains(a.inAt),
+  );
+  return StaffUnpaid(
+    since: since,
+    openShift: open,
+    pay: staffPay(
+      staffId,
+      attendance: attendance,
+      advances: advances,
+      range: range,
+      dayRateMillimes: dayRateMillimes,
+      dayMinutes: dayMinutes,
+    ),
   );
 }

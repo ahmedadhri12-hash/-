@@ -811,13 +811,47 @@ class AgencyRepository {
         'outAt': outAt == null ? null : Timestamp.fromDate(outAt),
       });
 
-  Future<String> addAdvance(Advance a) async {
+  /// The advance and, in the same batch, its expense (money out that day).
+  Future<String> addAdvance(Advance a, {String staffName = ''}) async {
     final ref = _col(Paths.advances).doc();
+    final exp = _col(Paths.expenses).doc();
     final b = db.batch();
     _create(b, Paths.advances, ref.id, _stored(a.toMap())..remove('status'));
+    _create(b, Paths.expenses, exp.id, {
+      'category': staffPayCategory,
+      'amountMillimes': a.amountMillimes,
+      'date': Timestamp.fromDate(a.date),
+      'note': [
+        'تسبقة',
+        if (staffName.trim().isNotEmpty) staffName.trim(),
+        if (a.note.trim().isNotEmpty) a.note.trim(),
+      ].join(' — '),
+      'staffId': a.staffId,
+      'advanceId': ref.id,
+    });
     _commit(b);
     return ref.id;
   }
+
+  /// Records [staffId]'s pay of [amountMillimes] as an expense covering his
+  /// work up to [paidUntil].
+  Future<String> payStaff({
+    required String staffId,
+    required int amountMillimes,
+    required DateTime paidUntil,
+    String note = '',
+  }) => addExpense(
+    Expense(
+      id: '',
+      category: staffPayCategory,
+      amountMillimes: amountMillimes,
+      date: paidUntil,
+      note: note,
+      seasonId: '',
+      staffId: staffId,
+      paidUntil: paidUntil,
+    ),
+  );
 
   Future<void> setDayHours(int hours) {
     if (hours < 1 || hours > 24) throw ArgumentError.value(hours, 'hours');
