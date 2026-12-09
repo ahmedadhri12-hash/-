@@ -37,6 +37,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   String? _farmerId;
   String? _factoryId;
   String? _variety;
+  bool _varietyTouched = false;
   bool _initialized = false;
   bool _priceTouched = false;
 
@@ -106,6 +107,31 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     return ds.isEmpty ? null : prices[ds.first.id]!.buyPriceMillimesPerKg;
   }
 
+  /// The farmer's agreed grades and prices (empty when none).
+  Map<String, int> _agreedOf(String? farmerId) =>
+      (ref.read(farmersProvider).value ?? const <Farmer>[])
+          .where((f) => f.id == farmerId)
+          .firstOrNull
+          ?.agreedPrices ??
+      const {};
+
+  /// The price agreed with [farmerId] for [variety], else his last price.
+  int? _suggestedPrice(
+    String farmerId,
+    String? variety,
+    List<Movement> movements,
+    Map<String, DeliveryPrice> prices,
+  ) {
+    final agreed = _agreedOf(farmerId)[variety] ?? 0;
+    return agreed > 0 ? agreed : _lastPriceFor(farmerId, movements, prices);
+  }
+
+  /// A farmer with a single agreed grade brings that grade.
+  void _autoVariety(String farmerId) {
+    final g = _agreedOf(farmerId);
+    if (g.length == 1 && !_varietyTouched) _variety = g.keys.single;
+  }
+
   void _pickFarmer(
     String id,
     List<Movement> movements,
@@ -114,9 +140,32 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     setState(() {
       _farmerId = id;
       if (!_editing && !_factoryTouched) _autoFactory(id, movements);
+      if (!_editing) _autoVariety(id);
       if (!_editing && !_priceTouched) {
-        final p = _lastPriceFor(id, movements, prices);
+        final p = _suggestedPrice(id, _variety, movements, prices);
         _price.text = p == null ? '' : dinarsText(p);
+      }
+    });
+  }
+
+  void _pickVariety(
+    String v,
+    List<Movement> movements,
+    Map<String, DeliveryPrice> prices,
+  ) {
+    setState(() {
+      _variety = v;
+      _varietyTouched = true;
+      final f = _farmerId;
+      // A new delivery, or one still without a price (recorded by a worker).
+      if (f != null && !_priceTouched && (!_editing || _price.text.isEmpty)) {
+        final agreed = _agreedOf(f)[v] ?? 0;
+        if (agreed > 0) {
+          _price.text = dinarsText(agreed);
+        } else if (!_editing) {
+          final p = _lastPriceFor(f, movements, prices);
+          _price.text = p == null ? '' : dinarsText(p);
+        }
       }
     });
   }
@@ -150,7 +199,13 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
         _gross.text = kgText(existing.grossGrams!);
       }
       final p = prices[existing.id];
-      if (p != null) _price.text = dinarsText(p.buyPriceMillimesPerKg);
+      if (p != null) {
+        _price.text = dinarsText(p.buyPriceMillimesPerKg);
+      } else if (existing.farmerId != null) {
+        // Not priced yet: offer the agreed price for this grade.
+        final agreed = _agreedOf(existing.farmerId)[existing.variety] ?? 0;
+        if (agreed > 0) _price.text = dinarsText(agreed);
+      }
       return;
     }
     _factoryId = lastUsedFactoryId(movements, buyers);
@@ -169,7 +224,8 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     if (f != null) {
       _farmerId = f;
       _autoFactory(f, movements);
-      final p = _lastPriceFor(f, movements, prices);
+      _autoVariety(f);
+      final p = _suggestedPrice(f, _variety, movements, prices);
       if (p != null) _price.text = dinarsText(p);
     }
   }
@@ -433,8 +489,17 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               labelOf: (v) => v,
               value: _variety,
               errorText: pickErr(_variety),
-              onChanged: (v) => setState(() => _variety = v),
+              onChanged: (v) => _pickVariety(v, movements, prices),
             ),
+            if ((_agreedOf(_farmerId)[_variety] ?? 0) case final a when a > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '${S.agreedPriceShort} ${formatMoney(a)}',
+                  key: const Key('agreedHint'),
+                  style: const TextStyle(color: AppColors.muted),
+                ),
+              ),
             const SizedBox(height: 12),
             NetCard(
               gross: _grossGrams,

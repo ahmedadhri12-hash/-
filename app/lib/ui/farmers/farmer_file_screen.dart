@@ -104,6 +104,22 @@ class FarmerFileScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          if (farmer.agreedPrices.isNotEmpty)
+            SectionCard(
+              key: const Key('farmerGrades'),
+              title: S.farmerGradesTitle,
+              children: [
+                for (final e in farmer.agreedPrices.entries)
+                  LabelValueRow(
+                    key: Key('agreed:${e.key}'),
+                    label: e.key,
+                    value: e.value > 0
+                        ? S.pricePerKg(formatMoney(e.value))
+                        : S.noAgreedPrice,
+                    valueColor: e.value > 0 ? AppColors.ink : AppColors.muted,
+                  ),
+              ],
+            ),
           SectionCard(
             title: S.boxesTitle,
             children: [

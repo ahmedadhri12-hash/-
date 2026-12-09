@@ -100,10 +100,7 @@ void main() {
       findsOneWidget,
     );
     await _type(tester, 'boxes', '40');
-    expect(
-      find.text(S.moreThanHeld(30, 'معمل النخلة · أزرق')),
-      findsOneWidget,
-    );
+    expect(find.text(S.moreThanHeld(30, 'معمل النخلة · أزرق')), findsOneWidget);
     await _pick(tester, 'factoryPicker', 'معمل الواحة');
     expect(find.text(S.notHisBoxes('معمل الواحة')), findsOneWidget);
     await _type(tester, 'boxes', '');
@@ -228,6 +225,52 @@ void main() {
     );
     // Last used tare and factory are prefilled too.
     expect(find.text('معمل الواحة'), findsOneWidget);
+  });
+
+  testWidgets('agreed grade prices: grade picked and price filled', (
+    tester,
+  ) async {
+    final (db, farmerId) = await _seeded();
+    await repoFor(db).setFarmerGrades(farmerId, {'صنف أول': 3200});
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/delivery/new?farmerId=$farmerId',
+    );
+    String priceText() => tester
+        .widget<TextField>(
+          find.descendant(
+            of: find.byKey(const Key('price')),
+            matching: find.byType(TextField),
+          ),
+        )
+        .controller!
+        .text;
+    // Single agreed grade: picked, and its price filled.
+    expect(find.text('صنف أول'), findsOneWidget);
+    expect(priceText(), '3.2');
+    expect(find.byKey(const Key('agreedHint')), findsOneWidget);
+
+    // Two grades: the price follows the grade picked.
+    await repoFor(db)
+        .setFarmerGrades(farmerId, {'صنف أول': 3200, 'مجبودة': 1500});
+    await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new');
+    await _pick(tester, 'farmerPicker', S.farmerPick(17, 'محمد بن علي'));
+    await _pick(tester, 'varietyPicker', 'مجبودة');
+    expect(priceText(), '1.5');
+    await _pick(tester, 'varietyPicker', 'صنف أول');
+    expect(priceText(), '3.2');
+
+    // Workers see the agreed price too (no price field).
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/delivery/new?farmerId=$farmerId',
+    );
+    await _pick(tester, 'varietyPicker', 'مجبودة');
+    expect(find.text('${S.agreedPriceShort} 1.500 د'), findsOneWidget);
   });
 
   testWidgets('save is blocked until farmer, factory and variety are set', (

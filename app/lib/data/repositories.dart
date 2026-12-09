@@ -620,6 +620,7 @@ class AgencyRepository {
     required int number,
     required String name,
     String? phone,
+    Map<String, int> agreedPrices = const {},
   }) async {
     await _assertNumberFree(number);
     final ref = _col(Paths.farmers).doc();
@@ -628,6 +629,8 @@ class AgencyRepository {
       'number': number,
       'name': name,
       'phone': phone ?? '',
+      if (agreedPrices.isNotEmpty)
+        'grades': Farmer.gradesToList(agreedPrices),
     });
     b.set(_col(Paths.farmerNumbers).doc('$number'), {
       'farmerId': ref.id,
@@ -637,6 +640,14 @@ class AgencyRepository {
     _commit(b);
     return ref.id;
   }
+
+  /// Grades and agreed buy prices (owner); empty removes the field.
+  Future<void> setFarmerGrades(String id, Map<String, int> agreedPrices) =>
+      _amend(Paths.farmers, id, {
+        'grades': agreedPrices.isEmpty
+            ? null
+            : Farmer.gradesToList(agreedPrices),
+      });
 
   /// The old farmerNumbers doc stays (rules forbid delete).
   Future<void> changeFarmerNumber(String farmerId, int newNumber) async {

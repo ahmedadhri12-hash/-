@@ -316,6 +316,15 @@ class S {
   static const addBoxPhoto = 'صوّر الصناديق';
   static const boxesBroughtField = 'قدّاش جاب من صندوق';
   static const boxCountInvalid = 'عدد صحيح من 1 وفوق';
+  static const priceInvalid = 'سوم غالط';
+  static const priceShort = 'السوم';
+  static const perKgUnit = 'د/كغ';
+  static const farmerGradesTitle = 'الأصناف والسوم المتفق عليه';
+  static const farmerGradesNote =
+      'إختياري. السوم يتعمّر وحدو في التسليم كي تختار الصنف.';
+  static const addGradeLine = 'زيد صنف آخر';
+  static const agreedPriceShort = 'متفقين على';
+  static const noAgreedPrice = 'السوم مازال';
   static const remove = 'نحّي';
   static const agencyBoxesTotal = 'المجموع';
   static const agencyBoxesIn = 'في الوكالة';

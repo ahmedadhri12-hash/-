@@ -54,6 +54,14 @@ Future<FakeFirebaseFirestore> _seeded() async {
   return db;
 }
 
+void _tall(WidgetTester t) {
+  t.view.physicalSize = const Size(800, 2400);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+}
+
+Future<void> _tapSave(WidgetTester t) => t.tap(find.text(S.save));
+
 Future<String> _id17(FakeFirebaseFirestore db) async =>
     (await db.collection('farmers').where('number', isEqualTo: 17).get())
         .docs
@@ -63,6 +71,7 @@ Future<String> _id17(FakeFirebaseFirestore db) async =>
 void main() {
   testWidgets('search 17 finds only farmer 17', (tester) async {
     final db = await _seeded();
+    _tall(tester);
     await pumpAt(tester, db, uid: 'worker1', location: '/farmers');
     expect(find.text(S.farmerHeader(17, 'محمد بن علي')), findsOneWidget);
     expect(find.text(S.farmerHeader(170, 'سالم')), findsOneWidget);
@@ -80,6 +89,7 @@ void main() {
     tester,
   ) async {
     final db = await _seeded();
+    _tall(tester);
     // A second farmer doc claiming number 5 that lost the race on sync.
     await db.collection('farmers').doc('loser').set({
       'number': 5,
@@ -98,6 +108,7 @@ void main() {
     tester,
   ) async {
     final db = await _seeded();
+    _tall(tester);
     await pumpAt(
       tester,
       db,
@@ -125,6 +136,7 @@ void main() {
     tester,
   ) async {
     final db = await _seeded();
+    _tall(tester);
     final id = await _id17(db);
     await repoFor(db).addPayment(
       Payment(
@@ -152,12 +164,13 @@ void main() {
     tester,
   ) async {
     final db = await _seeded();
+    _tall(tester);
     await pumpAt(tester, db, uid: 'worker1', location: '/farmers/new');
     final fields = find.byType(TextFormField);
     expect(tester.widget<TextFormField>(fields.at(0)).controller!.text, '171');
     await tester.enterText(fields.at(0), '17');
     await tester.enterText(fields.at(1), 'x');
-    await tester.tap(find.text(S.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
     expect(find.text(S.numberTaken), findsOneWidget);
   });
@@ -166,10 +179,11 @@ void main() {
     tester,
   ) async {
     final db = await _seeded();
+    _tall(tester);
     await pumpAt(tester, db, uid: 'worker1', location: '/farmers/new');
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(1), 'فلاح جديد');
-    await tester.tap(find.text(S.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
     expect(find.text(S.farmerHeader(171, 'فلاح جديد')), findsWidgets);
   });
@@ -178,6 +192,7 @@ void main() {
     tester,
   ) async {
     final db = await _seeded();
+    _tall(tester);
     await db.collection('buyers').doc('bW').set({
       'type': 'factory',
       'name': 'معمل الواحة',
@@ -199,7 +214,7 @@ void main() {
       ),
       '30',
     );
-    await tester.tap(find.text(S.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
     expect(find.text(S.fieldRequired), findsOneWidget);
     expect(find.text(S.farmerHeader(171, 'فلاح بصناديق')), findsNothing);
@@ -221,7 +236,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.agencyBoxes).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(S.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
     expect(find.text(S.farmerHeader(171, 'فلاح بصناديق')), findsWidgets);
 
@@ -246,8 +261,81 @@ void main() {
     expect(ms.every((m) => m['kind'] == 'farmerBoxesOut'), isTrue);
   });
 
+  testWidgets('new farmer with grades and agreed prices; worker sees them', (
+    tester,
+  ) async {
+    final db = await _seeded();
+    _tall(tester);
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpAt(tester, db, uid: 'worker1', location: '/farmers/new');
+    await tester.enterText(find.byType(TextFormField).at(1), 'فلاح بأصناف');
+    // A price without a grade is refused.
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('gradePrice:0')),
+        matching: find.byType(TextField),
+      ),
+      '3.2',
+    );
+    await _tapSave(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(S.fieldRequired), findsOneWidget);
+    await tester.tap(find.byKey(const Key('gradeVariety:0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('صنف أول').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('addGradeLine')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('gradeVariety:1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مجبودة').last);
+    await tester.pumpAndSettle();
+    await _tapSave(tester);
+    await tester.pumpAndSettle();
+    final doc =
+        (await db.collection('farmers').where('number', isEqualTo: 171).get())
+            .docs
+            .single;
+    expect(doc['grades'], [
+      {'variety': 'صنف أول', 'price': 3200},
+      {'variety': 'مجبودة', 'price': 0},
+    ]);
+    expect(find.byKey(const Key('farmerGrades')), findsOneWidget);
+    expect(find.text(S.pricePerKg('3.200 د')), findsOneWidget);
+    expect(find.text(S.noAgreedPrice), findsOneWidget);
+  });
+
+  testWidgets('owner edits the agreed price', (tester) async {
+    final db = await _seeded();
+    _tall(tester);
+    final id = await _id17(db);
+    await repoFor(db).setFarmerGrades(id, {'صنف أول': 2500});
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$id');
+    await tester.tap(find.byIcon(Icons.edit));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('gradePrice:0')),
+        matching: find.byType(TextField),
+      ),
+      '2.8',
+    );
+    await _tapSave(tester);
+    await tester.pumpAndSettle();
+    final d = await db.doc('farmers/$id').get();
+    expect(d['grades'], [
+      {'variety': 'صنف أول', 'price': 2800},
+    ]);
+  });
+
   testWidgets('call button launches tel: uri', (tester) async {
     final db = await _seeded();
+    _tall(tester);
     final launched = <Uri>[];
     await pumpAt(
       tester,
@@ -268,6 +356,7 @@ void main() {
 
   testWidgets('owner edits name and changes number 17 -> 18', (tester) async {
     final db = await _seeded();
+    _tall(tester);
     final id = await _id17(db);
     await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$id');
     await tester.tap(find.byIcon(Icons.edit));
@@ -276,7 +365,7 @@ void main() {
     expect(tester.widget<TextFormField>(fields.at(0)).controller!.text, '17');
     await tester.enterText(fields.at(0), '18');
     await tester.enterText(fields.at(1), 'محمد الجديد');
-    await tester.tap(find.text(S.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
     final doc = await db.doc('farmers/$id').get();
     expect(doc['number'], 18);
@@ -288,10 +377,13 @@ void main() {
 
   testWidgets('owner cannot change to a taken number', (tester) async {
     final db = await _seeded();
+    _tall(tester);
     final id = await _id17(db);
-    await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$id/edit');
+    await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$id');
+    await tester.tap(find.byIcon(Icons.edit));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), '5');
-    await tester.tap(find.text(S.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
     expect(find.text(S.numberTaken), findsOneWidget);
     expect((await db.doc('farmers/$id').get())['number'], 17);
@@ -299,6 +391,7 @@ void main() {
 
   testWidgets('worker is redirected away from the edit route', (tester) async {
     final db = await _seeded();
+    _tall(tester);
     final id = await _id17(db);
     final c = await pumpAt(
       tester,
@@ -314,6 +407,7 @@ void main() {
     tester,
   ) async {
     final db = await _seeded();
+    _tall(tester);
     await pumpAt(
       tester,
       db,
@@ -322,7 +416,7 @@ void main() {
       overrides: [repoProvider.overrideWith((ref) => _RacingRepo(db))],
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'سباق');
-    await tester.tap(find.text(S.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
     expect(find.text(S.numberTaken), findsOneWidget);
     // Form is usable again after the failure.
@@ -342,5 +436,6 @@ class _RacingRepo extends AgencyRepository {
     required int number,
     required String name,
     String? phone,
+    Map<String, int> agreedPrices = const {},
   }) => throw DuplicateFarmerNumber(number);
 }

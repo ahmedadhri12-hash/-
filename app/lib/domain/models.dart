@@ -39,22 +39,70 @@ class Farmer {
   final int number;
   final String name;
   final String phone;
-  const Farmer({required this.id, required this.number, required this.name, this.phone = ''});
+
+  /// Grades the farmer brings and the buy price agreed for each, in millimes
+  /// per kg (0: no price agreed yet). Insertion order is the display order.
+  /// Visible to workers.
+  final Map<String, int> agreedPrices;
+  const Farmer({
+    required this.id,
+    required this.number,
+    required this.name,
+    this.phone = '',
+    this.agreedPrices = const {},
+  });
 
   factory Farmer.fromMap(Map<String, dynamic> m) => Farmer(
         id: m['id'] as String,
         number: m['number'] as int,
         name: m['name'] as String,
         phone: (m['phone'] as String?) ?? '',
+        agreedPrices: {
+          for (final g in (m['grades'] as List?) ?? const [])
+            (g as Map)['variety'] as String: (g['price'] as int?) ?? 0,
+        },
       );
 
-  Map<String, dynamic> toMap() => {'id': id, 'number': number, 'name': name, 'phone': phone};
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'number': number,
+        'name': name,
+        'phone': phone,
+        if (agreedPrices.isNotEmpty) 'grades': gradesToList(agreedPrices),
+      };
+
+  /// Stored shape of [agreedPrices]: [{'variety', 'price'}] in order.
+  static List<Map<String, Object>> gradesToList(Map<String, int> g) => [
+        for (final e in g.entries) {'variety': e.key, 'price': e.value},
+      ];
 
   @override
   bool operator ==(Object other) =>
-      other is Farmer && other.id == id && other.number == number && other.name == name && other.phone == phone;
+      other is Farmer &&
+      other.id == id &&
+      other.number == number &&
+      other.name == name &&
+      other.phone == phone &&
+      _sameOrderedMap(other.agreedPrices, agreedPrices);
   @override
-  int get hashCode => Object.hash(id, number, name, phone);
+  int get hashCode => Object.hash(
+        id,
+        number,
+        name,
+        phone,
+        Object.hashAll([
+          for (final e in agreedPrices.entries) ...[e.key, e.value],
+        ]),
+      );
+}
+
+bool _sameOrderedMap(Map<String, int> a, Map<String, int> b) {
+  if (a.length != b.length) return false;
+  final ak = a.keys.toList(), bk = b.keys.toList();
+  for (var i = 0; i < ak.length; i++) {
+    if (ak[i] != bk[i] || a[ak[i]] != b[bk[i]]) return false;
+  }
+  return true;
 }
 
 class Buyer {

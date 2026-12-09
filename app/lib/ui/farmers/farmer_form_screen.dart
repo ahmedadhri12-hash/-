@@ -10,6 +10,7 @@ import '../../domain/box_balances.dart';
 import '../../domain/models.dart';
 import '../../domain/units.dart';
 import '../../strings.dart';
+import '../format.dart';
 import '../widgets/box_color.dart';
 import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
@@ -32,6 +33,15 @@ class _BoxLine {
   String? owner;
 }
 
+/// One grade line: the grade he brings and the agreed buy price (dinars/kg).
+class _GradeLine {
+  _GradeLine([this.variety, String price = '']) {
+    this.price.text = price;
+  }
+  String? variety;
+  final price = TextEditingController();
+}
+
 /// New farmer, or (with [farmerId], owner only) edit name, phone and number.
 class FarmerFormScreen extends ConsumerStatefulWidget {
   const FarmerFormScreen({super.key, this.farmerId});
@@ -48,6 +58,7 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _lines = [_BoxLine()];
+  final _grades = [_GradeLine()];
   bool _prefilled = false;
   bool _saving = false;
   bool _showLineErrors = false;
@@ -68,6 +79,9 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
     _phone.dispose();
     for (final l in _lines) {
       l.count.dispose();
+    }
+    for (final g in _grades) {
+      g.price.dispose();
     }
     super.dispose();
   }
@@ -108,8 +122,35 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
       : null;
 
   bool get _linesValid =>
-      _editing ||
-      _lines.every((l) => _countError(l) == null && _ownerError(l) == null);
+      (_editing ||
+          _lines.every(
+            (l) => _countError(l) == null && _ownerError(l) == null,
+          )) &&
+      _grades.every(
+        (g) => _gradePriceError(g) == null && _gradeVarietyError(g) == null,
+      );
+
+  String? _gradePriceError(_GradeLine g) {
+    final t = g.price.text.trim();
+    if (t.isEmpty) return null;
+    final d = parseNumber(t);
+    return d == null || d <= 0 ? S.priceInvalid : null;
+  }
+
+  String? _gradeVarietyError(_GradeLine g) =>
+      g.variety == null && g.price.text.trim().isNotEmpty
+      ? S.fieldRequired
+      : null;
+
+  /// Grade -> agreed millimes/kg (0 when no price), duplicates merged.
+  Map<String, int> get _agreed => {
+    for (final g in _grades)
+      if (g.variety != null)
+        g.variety!: switch (parseNumber(g.price.text.trim())) {
+          final d? when d > 0 => dinarsToMillimes(d),
+          _ => 0,
+        },
+  };
 
   Future<void> _save() async {
     if (_saving) return;
@@ -130,6 +171,7 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
           number: number,
           name: name,
           phone: phone,
+          agreedPrices: _agreed,
         );
         goTo = '/farmers/$newId';
         // The farmer exists now: a failed box line must not keep us on the
@@ -167,6 +209,10 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
         if (old == null || old.number != number) {
           await repo.changeFarmerNumber(id, number);
         }
+        final agreed = _agreed;
+        if (old == null || !_sameGrades(old.agreedPrices, agreed)) {
+          await repo.setFarmerGrades(id, agreed);
+        }
       }
     } on DuplicateFarmerNumber catch (e) {
       _rejectedNumber = e.number;
@@ -193,6 +239,76 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(S.writeFailed(describeWriteError(e)))),
     );
+  }
+
+  static bool _sameGrades(Map<String, int> a, Map<String, int> b) =>
+      a.length == b.length &&
+      a.entries.every((e) => b[e.key] == e.value) &&
+      a.keys.join('|') == b.keys.join('|');
+
+  List<Widget> _gradeLines() {
+    final settings = ref.watch(settingsProvider).value;
+    final varieties = {
+      ...?settings?.activeVarieties,
+      for (final g in _grades) ?g.variety,
+    }.toList();
+    return [
+      const SizedBox(height: 20),
+      Text(S.farmerGradesTitle, style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 4),
+      Text(S.farmerGradesNote, style: Theme.of(context).textTheme.bodySmall),
+      for (final (i, g) in _grades.indexed) ...[
+        const SizedBox(height: 12),
+        Row(
+          key: Key('gradeLine:$i'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: PickerField<String>(
+                key: Key('gradeVariety:$i'),
+                label: S.varietyField,
+                items: varieties,
+                labelOf: (v) => v,
+                value: g.variety,
+                errorText: _showLineErrors ? _gradeVarietyError(g) : null,
+                onChanged: (v) => setState(() => g.variety = v),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 130,
+              child: NumberField(
+                key: Key('gradePrice:$i'),
+                controller: g.price,
+                label: S.priceShort,
+                suffixText: S.perKgUnit,
+                errorText: _showLineErrors ? _gradePriceError(g) : null,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            if (_grades.length > 1)
+              IconButton(
+                key: Key('removeGrade:$i'),
+                tooltip: S.remove,
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() {
+                  _grades.removeAt(i).price.dispose();
+                }),
+              ),
+          ],
+        ),
+      ],
+      const SizedBox(height: 8),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          key: const Key('addGradeLine'),
+          onPressed: () => setState(() => _grades.add(_GradeLine())),
+          icon: const Icon(Icons.add),
+          label: const Text(S.addGradeLine),
+        ),
+      ),
+    ];
   }
 
   List<Widget> _boxLines() {
@@ -281,6 +397,17 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
           _number.text = '${f.number}';
           _name.text = f.name;
           _phone.text = f.phone;
+          if (f.agreedPrices.isNotEmpty) {
+            for (final g in _grades) {
+              g.price.dispose();
+            }
+            _grades
+              ..clear()
+              ..addAll([
+                for (final e in f.agreedPrices.entries)
+                  _GradeLine(e.key, e.value > 0 ? dinarsText(e.value) : ''),
+              ]);
+          }
           _prefilled = true;
         }
       } else {
@@ -317,6 +444,7 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: S.phone),
             ),
+            ..._gradeLines(),
             if (!_editing) ..._boxLines(),
             const SizedBox(height: 20),
             FilledButton(
