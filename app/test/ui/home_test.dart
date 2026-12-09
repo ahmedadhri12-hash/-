@@ -236,17 +236,22 @@ void main() {
     expect(find.text('معمل الواحة'), findsOneWidget);
   });
 
-  testWidgets('dates card shows in / out / left in kg', (tester) async {
-    final db = await _scenario();
-    await pumpAt(tester, db, uid: 'owner1', location: '/');
-    // In: 500 + 255 + 100 = 855 kg; out: 10000 kg; left: -9145 kg.
-    expect(_in('datesIn', '855 كغ'), findsOneWidget);
-    expect(_in('datesOut', '10000 كغ'), findsOneWidget);
-    expect(_in('datesLeft', '-9145 كغ'), findsOneWidget);
-    // The truck has no variety lines: the per-variety rows say so.
-    expect(find.text(S.unlinedTrucks), findsOneWidget);
-    expect(_in('unlinedTrucks', '10000 كغ'), findsOneWidget);
-  });
+  testWidgets(
+    'dates card shows in / out and what is left per grade, no total',
+    (tester) async {
+      final db = await _scenario();
+      await pumpAt(tester, db, uid: 'owner1', location: '/');
+      // In: 500 + 255 + 100 = 855 kg; out: 10000 kg.
+      expect(_in('datesIn', '855 كغ'), findsOneWidget);
+      expect(_in('datesOut', '10000 كغ'), findsOneWidget);
+      // The owner asked to drop the overall "left" total.
+      expect(find.byKey(const Key('datesLeft')), findsNothing);
+      expect(find.text(S.datesLeftByVariety), findsOneWidget);
+      // The truck has no variety lines: the per-variety rows say so.
+      expect(find.text(S.unlinedTrucks), findsOneWidget);
+      expect(_in('unlinedTrucks', '10000 كغ'), findsOneWidget);
+    },
+  );
 
   testWidgets('worker: boxes and dates only, three buttons, no money', (
     tester,

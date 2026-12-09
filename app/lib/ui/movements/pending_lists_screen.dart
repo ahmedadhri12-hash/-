@@ -101,7 +101,10 @@ class PendingListsScreen extends ConsumerWidget {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    '${buyers[m.buyerId]?.name ?? ''} · ${m.truck?.plate ?? ''}',
+                    [
+                      buyers[m.buyerId]?.name ?? '',
+                      m.truck?.plate ?? '',
+                    ].where((s) => s.isNotEmpty).join(' · '),
                   ),
                   subtitle: Text(
                     [

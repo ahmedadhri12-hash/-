@@ -205,7 +205,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _datesCard(Summary summary, List<Movement> upTo) {
-    final byVariety = datesStockGrams(upTo).entries.where((e) => e.value != 0);
+    final byVariety = datesStockGrams(upTo).entries
+        .where((e) => e.value != 0)
+        .toList();
     final unlined = unlinedShipmentGrams(upTo);
     return Card(
       child: Padding(
@@ -229,14 +231,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 value: formatKg(summary.datesOutGrams),
               ),
             ),
-            KeyedSubtree(
-              key: const Key('datesLeft'),
-              child: LabelValueRow(
-                label: S.datesLeft,
-                value: formatKg(totalStockGrams(upTo)),
-                valueColor: AppColors.primary,
+            if (byVariety.isNotEmpty || unlined != 0) ...[
+              const SizedBox(height: 6),
+              Text(
+                S.datesLeftByVariety,
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: AppColors.primary),
               ),
-            ),
+            ],
             for (final e in byVariety)
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 16),

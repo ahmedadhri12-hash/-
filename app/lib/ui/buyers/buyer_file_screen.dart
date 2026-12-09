@@ -185,8 +185,11 @@ class _TruckRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${formatDayMonth(t.date)} · ${t.truck?.plate ?? ''}'
-                      '${cancelled ? ' · ${S.cancelledTag}' : ''}',
+                      [
+                        formatDayMonth(t.date),
+                        t.truck?.plate ?? '',
+                        if (cancelled) S.cancelledTag,
+                      ].where((s) => s.isNotEmpty).join(' · '),
                       style: const TextStyle(
                         fontFamily: appFontFamily,
                         fontSize: 16,

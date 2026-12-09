@@ -216,7 +216,7 @@ class S {
   static const datesCardTitle = 'التمر';
   static const datesIn = 'دخل';
   static const datesOut = 'خرج';
-  static const datesLeft = 'باقي';
+  static const datesLeftByVariety = 'الباقي حسب الصنف';
   static const received = 'وصلني';
   static const factoriesOweMe = 'نسال المعامل';
   static const paidOut = 'عطيت';
