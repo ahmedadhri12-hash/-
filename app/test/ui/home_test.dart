@@ -263,6 +263,22 @@ void main() {
     },
   );
 
+  testWidgets('owner sees each buying price per grade; worker does not', (
+    tester,
+  ) async {
+    final db = await _scenario();
+    await pumpAt(tester, db, uid: 'owner1', location: '/');
+    expect(
+      find.text(
+        '${S.boughtAt}: '
+        '${S.priceAtKg('2.400 د', '255 كغ')}  ·  ${S.priceAtKg('2.500 د', '500 كغ')}',
+      ),
+      findsOneWidget,
+    );
+    await pumpAt(tester, db, uid: 'worker1', location: '/');
+    expect(find.textContaining('${S.boughtAt}:'), findsNothing);
+  });
+
   testWidgets('the title is the agency name the owner set', (tester) async {
     final db = await _scenario();
     await db.doc('settings/app').update({'agencyName': 'وكالة النخلة'});

@@ -14,21 +14,42 @@ class AppColors {
   static const negative = Color(0xFFB5452F);
 }
 
+/// Light backgrounds, one per date grade (by its place in the settings
+/// list, so a grade keeps its color) and one per box figure.
+const gradeTints = [
+  Color(0xFFE3F1DF), // green
+  Color(0xFFFCEBD5), // orange
+  Color(0xFFE0ECF8), // blue
+  Color(0xFFF6E0E6), // pink
+  Color(0xFFEDE5F6), // purple
+  Color(0xFFFFF4C9), // yellow
+  Color(0xFFDDF2F0), // teal
+  Color(0xFFF1E6DA), // brown
+  Color(0xFFE8EAED), // grey
+  Color(0xFFEAF3D2), // lime
+];
+
+Color gradeTint(String grade, List<String> order) {
+  final i = order.indexOf(grade);
+  return gradeTints[(i < 0 ? grade.hashCode.abs() : i) % gradeTints.length];
+}
+
 const String appFontFamily = 'Cairo';
 
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.primary,
-    brightness: Brightness.light,
-  ).copyWith(
-    primary: AppColors.primary,
-    onPrimary: Colors.white,
-    secondary: AppColors.accent,
-    onSecondary: Colors.white,
-    surface: AppColors.card,
-    onSurface: AppColors.ink,
-    error: AppColors.negative,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: AppColors.primary,
+        brightness: Brightness.light,
+      ).copyWith(
+        primary: AppColors.primary,
+        onPrimary: Colors.white,
+        secondary: AppColors.accent,
+        onSecondary: Colors.white,
+        surface: AppColors.card,
+        onSurface: AppColors.ink,
+        error: AppColors.negative,
+      );
 
   final base = ThemeData(
     useMaterial3: true,

@@ -127,7 +127,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             )
           else
             _boxesCard(summary, names),
-          _datesCard(summary, upTo, range),
+          _datesCard(summary, upTo, range, isOwner),
           if (isOwner) OwnerSections(range: range, movements: movements),
           _buttons(context, isOwner),
         ],
@@ -154,6 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Expanded(
                     child: StatCard(
                       key: const Key('boxesEmpty'),
+                      background: gradeTints[2],
                       value: '${summary.totalEmptyInAgency}',
                       label: S.emptyInAgency,
                     ),
@@ -161,6 +162,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Expanded(
                     child: StatCard(
                       key: const Key('boxesWithFarmers'),
+                      background: gradeTints[1],
                       value: '${summary.totalWithFarmers}',
                       label: S.withFarmers,
                     ),
@@ -173,6 +175,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Expanded(
                     child: StatCard(
                       key: const Key('boxesOwed'),
+                      background: gradeTints[3],
                       value: '${summary.totalOwedToFactories}',
                       label: S.owedToFactories,
                       color: AppColors.negative,
@@ -181,6 +184,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Expanded(
                     child: StatCard(
                       key: const Key('boxesFull'),
+                      background: gradeTints[0],
                       value: '${summary.totalFullInAgency}',
                       label: S.fullInAgency,
                     ),
@@ -208,8 +212,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _datesCard(Summary summary, List<Movement> upTo, DateRange range) {
+  Widget _datesCard(
+    Summary summary,
+    List<Movement> upTo,
+    DateRange range,
+    bool isOwner,
+  ) {
     final flow = datesFlowByVariety(upTo, range);
+    final prices = isOwner
+        ? datesPricesByVariety(
+            upTo,
+            range,
+            ref.watch(deliveryPricesProvider).value ?? const {},
+            ref.watch(shipmentPricesProvider).value ?? const {},
+          )
+        : const <String, VarietyPrices>{};
     final order = ref.watch(sessionProvider).settings?.varieties ?? const [];
     int rank(String v) {
       final i = order.indexOf(v);
@@ -221,12 +238,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final unlined = unlinedShipmentGrams(upTo);
     final head = Theme.of(context).textTheme.labelMedium
         ?.copyWith(color: AppColors.muted);
-    Widget cell(String text, {TextStyle? style, bool start = false}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+    const priceStyle = TextStyle(fontSize: 12, color: AppColors.muted);
+    Widget cell(
+      String text, {
+      TextStyle? style,
+      int flex = 2,
+      bool start = false,
+    }) => Expanded(
+      flex: flex,
       child: Text(
         text,
         style: style,
         textAlign: start ? TextAlign.start : TextAlign.center,
+      ),
+    );
+    Widget priceLines(String label, List<PriceLine> lines) => Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        '$label: ${lines.map((l) => S.priceAtKg(formatMoney(l.priceMillimesPerKg), formatKg(l.grams))).join('  ·  ')}',
+        style: priceStyle,
       ),
     );
 
@@ -260,41 +290,61 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ?.copyWith(color: AppColors.primary),
               ),
               const SizedBox(height: 4),
-              Table(
+              Column(
                 key: const Key('varietyTable'),
-                columnWidths: const {
-                  0: FlexColumnWidth(1.6),
-                  1: FlexColumnWidth(),
-                  2: FlexColumnWidth(),
-                  3: FlexColumnWidth(),
-                },
-                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                 children: [
-                  TableRow(
-                    decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: Colors.black12)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      children: [
+                        cell(S.varietyCol, style: head, flex: 3, start: true),
+                        cell(S.datesIn, style: head),
+                        cell(S.datesOut, style: head),
+                        cell(S.datesLeftCol, style: head),
+                      ],
                     ),
-                    children: [
-                      cell(S.varietyCol, style: head, start: true),
-                      cell(S.datesIn, style: head),
-                      cell(S.datesOut, style: head),
-                      cell(S.datesLeftCol, style: head),
-                    ],
                   ),
                   for (final g in grades)
-                    TableRow(
-                      children: [
-                        KeyedSubtree(
-                          key: ValueKey('variety:$g'),
-                          child: cell(g, start: true),
-                        ),
-                        cell(formatKgNumber(flow[g]!.inGrams)),
-                        cell(formatKgNumber(flow[g]!.outGrams)),
-                        cell(
-                          formatKgNumber(flow[g]!.leftGrams),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ],
+                    Container(
+                      key: ValueKey('variety:$g'),
+                      margin: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: gradeTint(g, order),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              cell(
+                                g,
+                                flex: 3,
+                                start: true,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              cell(formatKgNumber(flow[g]!.inGrams)),
+                              cell(formatKgNumber(flow[g]!.outGrams)),
+                              cell(
+                                formatKgNumber(flow[g]!.leftGrams),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (prices[g]?.buy.isNotEmpty ?? false)
+                            priceLines(S.boughtAt, prices[g]!.buy),
+                          if (prices[g]?.sell.isNotEmpty ?? false)
+                            priceLines(S.soldAt, prices[g]!.sell),
+                        ],
+                      ),
                     ),
                 ],
               ),

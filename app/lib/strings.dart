@@ -218,6 +218,9 @@ class S {
   static const datesByVariety = 'حسب الصنف (كغ)';
   static const varietyCol = 'الصنف';
   static const datesLeftCol = 'باقي';
+  static const boughtAt = 'شريت';
+  static const soldAt = 'بعت';
+  static String priceAtKg(String price, String kg) => '$price/كغ × $kg';
   static const received = 'وصلني';
   static const factoriesOweMe = 'نسال المعامل';
   static const paidOut = 'عطيت';

@@ -40,34 +40,50 @@ class StatCard extends StatelessWidget {
     required this.value,
     required this.label,
     this.color = AppColors.ink,
+    this.background,
   });
 
   final String value;
   final String label;
   final Color color;
 
+  /// Light tint behind the figure; none keeps the card's own color.
+  final Color? background;
+
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Text(
-        value,
-        style: TextStyle(
-          fontFamily: appFontFamily,
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
-          color: color,
+  Widget build(BuildContext context) => Container(
+    margin: background == null ? null : const EdgeInsets.all(3),
+    padding: background == null
+        ? null
+        : const EdgeInsets.symmetric(vertical: 6),
+    decoration: background == null
+        ? null
+        : BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(12),
+          ),
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontFamily: appFontFamily,
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
         ),
-      ),
-      Text(
-        label,
-        style: const TextStyle(
-          fontFamily: appFontFamily,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-          color: AppColors.muted,
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: appFontFamily,
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
+            color: AppColors.muted,
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 

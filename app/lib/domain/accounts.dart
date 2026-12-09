@@ -217,6 +217,71 @@ Map<String, VarietyFlow> datesFlowByVariety(
   };
 }
 
+/// A price per kg and how many grams went at it.
+class PriceLine {
+  final int priceMillimesPerKg;
+  final int grams;
+  const PriceLine({required this.priceMillimesPerKg, required this.grams});
+
+  @override
+  bool operator ==(Object other) =>
+      other is PriceLine &&
+      other.priceMillimesPerKg == priceMillimesPerKg &&
+      other.grams == grams;
+  @override
+  int get hashCode => Object.hash(priceMillimesPerKg, grams);
+}
+
+/// One grade's buying prices (deliveries) and selling prices (truck sale
+/// lines), cheapest first.
+class VarietyPrices {
+  final List<PriceLine> buy;
+  final List<PriceLine> sell;
+  const VarietyPrices({required this.buy, required this.sell});
+}
+
+/// Per grade, within [range]: every distinct buying price with the delivery
+/// net bought at it, and every distinct selling price with the factory
+/// weight sold at it. Unpriced and cancelled movements are left out.
+Map<String, VarietyPrices> datesPricesByVariety(
+  Iterable<Movement> movements,
+  DateRange range,
+  Map<String, DeliveryPrice> deliveryPrices,
+  Map<String, ShipmentPrice> shipmentPrices,
+) {
+  final buy = <String, Map<int, int>>{};
+  final sell = <String, Map<int, int>>{};
+  void add(Map<String, Map<int, int>> m, String v, int price, int grams) {
+    final byPrice = m.putIfAbsent(v, () => {});
+    byPrice[price] = (byPrice[price] ?? 0) + grams;
+  }
+
+  for (final m in movements) {
+    if (m.isCancelled || !range.contains(m.date)) continue;
+    if (m.kind == MovementKind.delivery) {
+      final p = deliveryPrices[m.id];
+      final net = m.netGrams;
+      if (p == null || net == null) continue;
+      add(buy, m.variety ?? allVarieties, p.buyPriceMillimesPerKg, net);
+    } else if (m.kind == MovementKind.shipment) {
+      for (final l in shipmentPrices[m.id]?.saleLines ?? const <SaleLine>[]) {
+        add(sell, l.variety, l.priceMillimesPerKg, l.factoryGrams);
+      }
+    }
+  }
+  List<PriceLine> lines(Map<int, int>? byPrice) {
+    final keys = (byPrice?.keys.toList() ?? <int>[])..sort();
+    return [
+      for (final k in keys) PriceLine(priceMillimesPerKg: k, grams: byPrice![k]!),
+    ];
+  }
+
+  return {
+    for (final v in {...buy.keys, ...sell.keys})
+      v: VarietyPrices(buy: lines(buy[v]), sell: lines(sell[v])),
+  };
+}
+
 /// Agency net of the active trucks saved without variety lines: they lower
 /// [totalStockGrams] but no per-variety row of [datesStockGrams].
 int unlinedShipmentGrams(Iterable<Movement> movements) {

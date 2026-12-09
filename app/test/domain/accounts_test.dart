@@ -421,4 +421,51 @@ void main() {
       );
     });
   });
+
+  group('prices per grade', () {
+    test('each distinct price on its own line, with its weight', () {
+      final range = DateRange(
+          from: DateTime(2026, 12, 1), to: DateTime(2026, 12, 31, 23, 59));
+      final ms = [
+        mv(MovementKind.delivery, id: 'd1', gross: 500, tare: 0, variety: 'مجبودة'),
+        mv(MovementKind.delivery, id: 'd2', gross: 300, tare: 0, variety: 'مجبودة'),
+        mv(MovementKind.delivery, id: 'd3', gross: 200, tare: 0, variety: 'مجبودة'),
+        mv(MovementKind.delivery, id: 'd4', gross: 100, tare: 0, variety: 'مجبودة'),
+        mv(MovementKind.delivery,
+            id: 'd5', gross: 999, tare: 0, variety: 'مجبودة', status: 'cancelled'),
+        mv(MovementKind.delivery,
+            id: 'd6', gross: 999, tare: 0, variety: 'مجبودة', date: DateTime(2026, 11, 1)),
+        mv(MovementKind.shipment, id: 't1', gross: 0),
+      ];
+      final p = datesPricesByVariety(
+        ms,
+        range,
+        {
+          'd1': const DeliveryPrice(movementId: 'd1', buyPriceMillimesPerKg: 2300),
+          'd2': const DeliveryPrice(movementId: 'd2', buyPriceMillimesPerKg: 2500),
+          'd3': const DeliveryPrice(movementId: 'd3', buyPriceMillimesPerKg: 2300),
+          // d4 has no price yet: left out.
+          'd5': const DeliveryPrice(movementId: 'd5', buyPriceMillimesPerKg: 9000),
+          'd6': const DeliveryPrice(movementId: 'd6', buyPriceMillimesPerKg: 9000),
+        },
+        {
+          't1': const ShipmentPrice(movementId: 't1', factoryWeightGrams: 900, saleLines: [
+            SaleLine(variety: 'مجبودة', factoryGrams: 600, priceMillimesPerKg: 3100),
+            SaleLine(variety: 'صنف أول', factoryGrams: 300, priceMillimesPerKg: 4000),
+          ]),
+        },
+      );
+      expect(p['مجبودة']!.buy, const [
+        PriceLine(priceMillimesPerKg: 2300, grams: 700),
+        PriceLine(priceMillimesPerKg: 2500, grams: 300),
+      ]);
+      expect(p['مجبودة']!.sell, const [
+        PriceLine(priceMillimesPerKg: 3100, grams: 600),
+      ]);
+      expect(p['صنف أول']!.buy, isEmpty);
+      expect(p['صنف أول']!.sell, const [
+        PriceLine(priceMillimesPerKg: 4000, grams: 300),
+      ]);
+    });
+  });
 }
