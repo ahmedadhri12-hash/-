@@ -311,6 +311,10 @@ class S {
       'إختياري. كل سطر يتسجّل «صناديق للفلاح» بتاريخ اليوم.';
   static const addOwnerLine = 'زيد معمل آخر';
   static const lineCount = 'العدد';
+  static const buyerBoxesFormNote =
+      'إختياري. العدد يتسجّل «صناديق دخلت من المعمل» بتاريخ اليوم.';
+  static const addBoxPhoto = 'صوّر الصناديق';
+  static const boxesBroughtField = 'قدّاش جاب من صندوق';
   static const boxCountInvalid = 'عدد صحيح من 1 وفوق';
   static const remove = 'نحّي';
   static const agencyBoxesTotal = 'المجموع';

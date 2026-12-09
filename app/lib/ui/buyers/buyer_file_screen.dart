@@ -57,7 +57,9 @@ class BuyerFileScreen extends ConsumerWidget {
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date));
     // Box movements owned by this factory (the box owner is the buyer).
-    final boxMovements = buyer.type == BuyerType.factory
+    final boxMovements =
+        buyer.type == BuyerType.factory ||
+            boxBringerIds(movements).contains(buyerId)
         ? (movements
               .where(
                 (m) =>
@@ -149,7 +151,7 @@ class BuyerFileScreen extends ConsumerWidget {
                 ],
             ],
           ),
-          if (buyer.type == BuyerType.factory)
+          if (buyer.type == BuyerType.factory || boxMovements.isNotEmpty)
             SectionCard(
               title: S.boxMovementsTitle,
               children: [
@@ -358,8 +360,7 @@ class _GradesCard extends ConsumerWidget {
       ...agreed.keys,
       ...last.keys,
       ...buyer.needGrams.keys,
-    }.toList()
-      ..sort((a, b) => rank(a).compareTo(rank(b)));
+    }.toList()..sort((a, b) => rank(a).compareTo(rank(b)));
     const head = TextStyle(
       fontFamily: appFontFamily,
       fontSize: 13,
@@ -680,11 +681,10 @@ class _BoxesCard extends StatelessWidget {
     );
     final colorName = boxColorName(buyer.boxColor);
     final hasSpec = colorName.isNotEmpty || buyer.boxNote.isNotEmpty;
-    final b = buyer.type == BuyerType.factory
-        ? boxBalancesByFactory(
-                movements,
-                personBuyerIds: const {},
-              )[buyer.id] ??
+    final b =
+        buyer.type == BuyerType.factory ||
+            boxBringerIds(movements).contains(buyer.id)
+        ? boxBalancesByFactory(movements, personBuyerIds: const {})[buyer.id] ??
               FactoryBoxBalance()
         : null;
     return SectionCard(
@@ -772,19 +772,15 @@ class _BoxesCard extends StatelessWidget {
     );
   }
 
-  Widget _count(
-    String key,
-    String label,
-    int n, {
-    Color? color,
-  }) => KeyedSubtree(
-    key: ValueKey(key),
-    child: LabelValueRow(
-      label: label,
-      value: S.boxesCount(n),
-      valueColor: color ?? AppColors.ink,
-    ),
-  );
+  Widget _count(String key, String label, int n, {Color? color}) =>
+      KeyedSubtree(
+        key: ValueKey(key),
+        child: LabelValueRow(
+          label: label,
+          value: S.boxesCount(n),
+          valueColor: color ?? AppColors.ink,
+        ),
+      );
 }
 
 class _BoxSpecDialog extends ConsumerStatefulWidget {
@@ -902,9 +898,7 @@ class _NeedLine extends StatelessWidget {
               TextSpan(text: S.needWants(formatKg(need))),
               TextSpan(text: ' · ${S.needSent(formatKg(sent))} · '),
               TextSpan(
-                text: left > 0
-                    ? S.needLeft(formatKg(left))
-                    : S.needDone,
+                text: left > 0 ? S.needLeft(formatKg(left)) : S.needDone,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: left > 0 ? AppColors.date : AppColors.primary,

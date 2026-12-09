@@ -355,4 +355,42 @@ void main() {
     await pumpAt(t, db, uid: 'owner1', location: '/truck/$truck/complete');
     expect(find.byKey(ValueKey('photo_$p')), findsOneWidget);
   });
+
+  testWidgets('owner adds a box photo on the new buyer form', (t) async {
+    _tall(t);
+    final db = FakeFirebaseFirestore();
+    await seedUsers(db);
+    final raw = _jpeg(800, 600);
+    await pumpAt(
+      t,
+      db,
+      uid: 'owner1',
+      location: '/buyers/new',
+      overrides: [
+        photoPickerProvider.overrideWithValue((ImageSource s) async => raw),
+      ],
+    );
+    await t.enterText(find.byType(TextFormField).first, 'معمل جديد');
+    await t.tap(find.byKey(const Key('addBoxPhoto')));
+    await t.pumpAndSettle();
+    await t.tap(find.text(S.takePhoto));
+    for (var i = 0; i < 4; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+      await t.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('pendingBoxPhoto')), findsOneWidget);
+    await t.tap(find.text(S.save));
+    await t.pumpAndSettle();
+    await t.runAsync(pumpEventQueue);
+    await t.pumpAndSettle();
+    final buyer = (await db.collection('buyers').get()).docs.single.id;
+    final q = await db.collection('photos').get();
+    expect(q.docs, hasLength(1));
+    expect(q.docs.single['partyType'], 'buyerBoxes');
+    expect(q.docs.single['partyId'], buyer);
+    expect(
+      (await db.doc('photoData/${q.docs.single.id}').get())['shared'],
+      isTrue,
+    );
+  });
 }

@@ -76,17 +76,22 @@ class FarmerBoxBalance {
 /// boxes are left out (see [agencyBoxBalance]). Zero-count movements
 /// are skipped so they never create an entry. A sale to a person (buyerId in
 /// [personBuyerIds]) is skipped too: the person brings his own boxes, so its
-/// box count and tare only serve the net and move no balance.
+/// box count and tare only serve the net and move no balance. A person who
+/// left boxes at the agency (a factoryBoxesIn) is counted like a factory.
 Map<String, FactoryBoxBalance> boxBalancesByFactory(
   Iterable<Movement> ms, {
   required Set<String> personBuyerIds,
 }) {
+  final list = ms.toList();
+  final withBoxes = boxBringerIds(list);
   final out = <String, FactoryBoxBalance>{};
-  for (final m in ms) {
+  for (final m in list) {
     final owner = m.buyerId;
     if (m.isCancelled || owner == null || m.boxCount == 0) continue;
     if (owner == agencyBoxOwner) continue;
-    if (m.kind == MovementKind.shipment && personBuyerIds.contains(owner)) {
+    if (m.kind == MovementKind.shipment &&
+        personBuyerIds.contains(owner) &&
+        !withBoxes.contains(owner)) {
       continue;
     }
     final b = out.putIfAbsent(owner, FactoryBoxBalance.new);
@@ -147,6 +152,25 @@ FarmerBoxBalance farmerBoxBalance(String farmerId, Iterable<Movement> ms) {
   return b;
 }
 
+/// Buyers that brought boxes to the agency at least once.
+Set<String> boxBringerIds(Iterable<Movement> ms) => {
+  for (final m in ms)
+    if (!m.isCancelled &&
+        m.kind == MovementKind.factoryBoxesIn &&
+        m.buyerId != null)
+      m.buyerId!,
+};
+
+/// Buyers whose boxes the agency handles: every factory, and every person
+/// who brought boxes (see [boxBringerIds]).
+List<Buyer> boxOwnerBuyers(Iterable<Buyer> buyers, Iterable<Movement> ms) {
+  final bringers = boxBringerIds(ms);
+  return [
+    for (final b in buyers)
+      if (b.type == BuyerType.factory || bringers.contains(b.id)) b,
+  ];
+}
+
 /// Ids of the buyers that are persons (their sales move no boxes).
 Set<String> personBuyerIdsOf(Iterable<Buyer> buyers) => {
   for (final b in buyers)
@@ -188,10 +212,7 @@ Map<String, int> farmerBoxesByOwner(String farmerId, Iterable<Movement> ms) {
 
 /// The owner whose boxes [farmerId] holds the most of, among [factoryIds]
 /// (null when he holds none of theirs).
-String? likelyBoxOwner(
-  Map<String, int> held,
-  Iterable<String> factoryIds,
-) {
+String? likelyBoxOwner(Map<String, int> held, Iterable<String> factoryIds) {
   String? best;
   for (final id in factoryIds) {
     final n = held[id] ?? 0;

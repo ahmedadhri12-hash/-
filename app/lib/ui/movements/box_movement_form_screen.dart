@@ -166,8 +166,10 @@ class _BoxMovementFormScreenState extends ConsumerState<BoxMovementFormScreen> {
           type: BuyerType.factory,
           name: S.agencyBoxes,
         ),
-      for (final b in buyersA.requireValue)
-        if (b.type == BuyerType.factory) b,
+      // Anyone may bring boxes; only box owners take them back or lend them.
+      ...(widget.kind == MovementKind.factoryBoxesIn
+          ? buyersA.requireValue
+          : boxOwnerBuyers(buyersA.requireValue, movements)),
     ];
     final farmer = farmers.where((f) => f.id == _farmerId).firstOrNull;
     final factory = factories.where((b) => b.id == _factoryId).firstOrNull;

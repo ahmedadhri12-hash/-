@@ -125,8 +125,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   void _autoFactory(String farmerId, List<Movement> movements) {
     final buyers = ref.read(buyersProvider).value ?? const <Buyer>[];
     final pick = likelyBoxOwner(farmerBoxesByOwner(farmerId, movements), [
-      for (final b in buyers)
-        if (b.type == BuyerType.factory) b.id,
+      for (final b in boxOwnerBuyers(buyers, movements)) b.id,
     ]);
     if (pick != null) _factoryId = pick;
   }
@@ -306,10 +305,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
 
     final farmers = [...farmersA.requireValue]
       ..sort((a, b) => a.number.compareTo(b.number));
-    final factories = [
-      for (final b in buyersA.requireValue)
-        if (b.type == BuyerType.factory) b,
-    ];
+    final factories = boxOwnerBuyers(buyersA.requireValue, movements);
     final farmer = farmers.where((f) => f.id == _farmerId).firstOrNull;
     final factory = factories.where((b) => b.id == _factoryId).firstOrNull;
     final varieties = {
@@ -359,7 +355,8 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               errorText: pickErr(farmer),
               onChanged: (f) => _pickFarmer(f.id, movements, prices),
             ),
-            if (farmer != null) _holdingsView(held, names, buyersA.requireValue),
+            if (farmer != null)
+              _holdingsView(held, names, buyersA.requireValue),
             const SizedBox(height: 12),
             PickerField<Buyer>(
               key: const Key('factoryPicker'),

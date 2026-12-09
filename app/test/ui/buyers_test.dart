@@ -106,6 +106,67 @@ void main() {
     expect(find.text('سالم التاجر'), findsWidgets);
   });
 
+  testWidgets('new buyer form records the boxes he brought and their look', (
+    tester,
+  ) async {
+    final (db, _) = await _seeded();
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpAt(tester, db, uid: 'worker1', location: '/buyers/new');
+    // Workers do not add box photos.
+    expect(find.byKey(const Key('addBoxPhoto')), findsNothing);
+    await tester.tap(find.text(S.buyerPerson));
+    await tester.enterText(find.byType(TextFormField).first, 'حمدي التاجر');
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('buyerBoxesIn')),
+        matching: find.byType(TextField),
+      ),
+      '0',
+    );
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.text(S.boxCountInvalid), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('buyerBoxesIn')),
+        matching: find.byType(TextField),
+      ),
+      '80',
+    );
+    await tester.tap(find.byKey(const ValueKey('boxColor:blue')));
+    await tester.enterText(
+      find.byKey(const Key('boxNoteField')),
+      'مكتوب عليهم ح',
+    );
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+
+    final b =
+        (await db
+                .collection('buyers')
+                .where('name', isEqualTo: 'حمدي التاجر')
+                .get())
+            .docs
+            .single;
+    expect(b['type'], 'person');
+    expect(b['boxColor'], 'blue');
+    expect(b['boxNote'], 'مكتوب عليهم ح');
+    final ms =
+        (await db
+                .collection('movements')
+                .where('buyerId', isEqualTo: b.id)
+                .get())
+            .docs;
+    expect(ms, hasLength(1));
+    expect(ms.single['kind'], 'factoryBoxesIn');
+    expect(ms.single['boxCount'], 80);
+    // His page shows the boxes card with the count.
+    expect(find.byKey(const Key('boxesIn')), findsOneWidget);
+    expect(find.byKey(const Key('boxSpec')), findsOneWidget);
+  });
+
   testWidgets('owner edits a buyer', (tester) async {
     final (db, id) = await _seeded();
     await pumpAt(tester, db, uid: 'owner1', location: '/buyers/$id');
@@ -200,8 +261,9 @@ void main() {
     expect(find.byKey(const Key('editBuyerGrades')), findsNothing);
   });
 
-  testWidgets('owner describes the boxes; everyone sees them with the counts',
-      (tester) async {
+  testWidgets('owner describes the boxes; everyone sees them with the counts', (
+    tester,
+  ) async {
     final (db, id) = await _seeded();
     await repoFor(db).addMovement(
       Movement(

@@ -262,9 +262,11 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
       movements.where((m) => m.id != widget.editId),
       personBuyerIds: personBuyerIdsOf(buyers),
     );
-    final full = buyer?.type == BuyerType.factory
-        ? (balances[buyer!.id]?.fullInAgency ?? 0)
-        : 0;
+    // Factories, and persons who left boxes here: their full boxes count.
+    final ownsBoxes =
+        buyer != null &&
+        boxOwnerBuyers(buyers, movements).any((b) => b.id == buyer.id);
+    final full = ownsBoxes ? (balances[buyer.id]?.fullInAgency ?? 0) : 0;
     // Full boxes in the agency that belong to other factories: they must not
     // leave on this truck.
     final otherFull = [
@@ -272,8 +274,7 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
         if (b.id != buyer?.id && (balances[b.id]?.fullInAgency ?? 0) > 0)
           (b, balances[b.id]!.fullInAgency),
     ];
-    final exceeds =
-        buyer?.type == BuyerType.factory && boxes != null && boxes > full;
+    final exceeds = ownsBoxes && boxes != null && boxes > full;
 
     String? pickErr(Object? v) =>
         _showErrors && v == null ? S.fieldRequired : null;
@@ -336,7 +337,7 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
               errorText: _numErr(_boxes.text, _boxCount),
               helperText: _isPerson ? S.personBoxesHint : null,
             ),
-            if (buyer?.type == BuyerType.factory)
+            if (ownsBoxes)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(

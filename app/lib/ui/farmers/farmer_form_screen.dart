@@ -203,8 +203,10 @@ class _FarmerFormScreenState extends ConsumerState<FarmerFormScreen> {
         type: BuyerType.factory,
         name: S.agencyBoxes,
       ),
-      for (final b in buyers)
-        if (b.type == BuyerType.factory) b,
+      ...boxOwnerBuyers(
+        buyers,
+        ref.watch(movementsProvider).value ?? const <Movement>[],
+      ),
     ];
     return [
       const SizedBox(height: 20),

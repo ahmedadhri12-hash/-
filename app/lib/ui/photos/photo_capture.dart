@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../data/repositories.dart';
 import '../../domain/models.dart';
 import '../../strings.dart';
 import '../widgets/date_field.dart';
@@ -167,32 +168,88 @@ Future<void> addPhotoFlow(
   void fail(String text) =>
       messenger.showSnackBar(SnackBar(content: Text(text)));
 
-  final source = await showModalBottomSheet<ImageSource>(
-    context: context,
-    builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.photo_camera),
-            title: const Text(S.takePhoto),
-            onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library),
-            title: const Text(S.pickFromGallery),
-            onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
-          ),
-        ],
-      ),
-    ),
-  );
+  final source = await askPhotoSource(context);
   if (source == null || !context.mounted) return;
   if (repo == null) {
     fail(S.writeFailed(S.notSignedIn));
     return;
   }
+  await _captureAndSave(
+    context,
+    picker,
+    fail,
+    repo,
+    source,
+    partyType: partyType,
+    partyId: partyId,
+    movementId: movementId,
+  );
+}
 
+/// Camera or gallery, from a bottom sheet; null when dismissed.
+Future<ImageSource?> askPhotoSource(BuildContext context) =>
+    showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text(S.takePhoto),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text(S.pickFromGallery),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+
+/// A picked photo, already compressed, waiting to be saved.
+class PendingPhoto {
+  const PendingPhoto(this.jpeg, this.thumb);
+  final Uint8List jpeg;
+  final Uint8List thumb;
+}
+
+/// Picks and compresses a photo without saving it (for a party that does not
+/// exist yet). Errors are shown with [fail]; null when nothing was picked.
+Future<PendingPhoto?> pickPendingPhoto(
+  BuildContext context,
+  PhotoPicker picker,
+  void Function(String) fail,
+) async {
+  final source = await askPhotoSource(context);
+  if (source == null || !context.mounted) return null;
+  try {
+    final raw = await picker(source);
+    if (raw == null) return null;
+    final jpeg = await compressForUpload(raw);
+    return PendingPhoto(jpeg, await makeThumb(jpeg));
+  } on PhotoTooLarge {
+    fail(S.photoTooLarge);
+  } on PhotoUnreadable {
+    fail(S.photoUnreadable);
+  } catch (e) {
+    fail(S.writeFailed(describeWriteError(e)));
+  }
+  return null;
+}
+
+Future<void> _captureAndSave(
+  BuildContext context,
+  PhotoPicker picker,
+  void Function(String) fail,
+  AgencyRepository repo,
+  ImageSource source, {
+  required PhotoPartyType partyType,
+  required String partyId,
+  String? movementId,
+}) async {
   final Uint8List? raw;
   try {
     raw = await picker(source);

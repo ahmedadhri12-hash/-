@@ -3,8 +3,14 @@ import 'package:date_agency/domain/box_balances.dart';
 import 'package:date_agency/domain/models.dart';
 
 int _n = 0;
-Movement mv(MovementKind kind, int boxes,
-    {String? farmer, String? buyer, String status = 'active', int own = 0}) {
+Movement mv(
+  MovementKind kind,
+  int boxes, {
+  String? farmer,
+  String? buyer,
+  String status = 'active',
+  int own = 0,
+}) {
   _n++;
   return Movement(
     id: 'm$_n',
@@ -22,16 +28,16 @@ Movement mv(MovementKind kind, int boxes,
 
 void main() {
   List<Movement> scenario() => [
-        mv(MovementKind.factoryBoxesIn, 100, buyer: 'F'),
-        mv(MovementKind.farmerBoxesOut, 50, farmer: 'A', buyer: 'F'),
-        mv(MovementKind.delivery, 10, farmer: 'A', buyer: 'F'),
-        mv(MovementKind.delivery, 5, farmer: 'A', buyer: 'F'),
-        mv(MovementKind.delivery, 10, farmer: 'A', buyer: 'F'),
-        mv(MovementKind.farmerEmptyReturn, 3, farmer: 'A', buyer: 'F'),
-        mv(MovementKind.boxesLost, 2, farmer: 'A', buyer: 'F'),
-        mv(MovementKind.shipment, 20, buyer: 'F'),
-        mv(MovementKind.factoryBoxesReturn, 10, buyer: 'F'),
-      ];
+    mv(MovementKind.factoryBoxesIn, 100, buyer: 'F'),
+    mv(MovementKind.farmerBoxesOut, 50, farmer: 'A', buyer: 'F'),
+    mv(MovementKind.delivery, 10, farmer: 'A', buyer: 'F'),
+    mv(MovementKind.delivery, 5, farmer: 'A', buyer: 'F'),
+    mv(MovementKind.delivery, 10, farmer: 'A', buyer: 'F'),
+    mv(MovementKind.farmerEmptyReturn, 3, farmer: 'A', buyer: 'F'),
+    mv(MovementKind.boxesLost, 2, farmer: 'A', buyer: 'F'),
+    mv(MovementKind.shipment, 20, buyer: 'F'),
+    mv(MovementKind.factoryBoxesReturn, 10, buyer: 'F'),
+  ];
 
   void expectScenario(Map<String, FactoryBoxBalance> r) {
     final f = r['F']!;
@@ -61,29 +67,50 @@ void main() {
   test('cancelled movements change nothing', () {
     final ms = [
       ...scenario(),
-      mv(MovementKind.delivery, 5, farmer: 'A', buyer: 'F', status: 'cancelled'),
+      mv(
+        MovementKind.delivery,
+        5,
+        farmer: 'A',
+        buyer: 'F',
+        status: 'cancelled',
+      ),
     ];
     expectScenario(boxBalancesByFactory(ms, personBuyerIds: const {}));
     expect(farmerBoxBalance('A', ms).stillHeld, 20);
   });
 
   test('person sale with boxCount 0 creates no entry', () {
-    final ms = [
-      ...scenario(),
-      mv(MovementKind.shipment, 0, buyer: 'P'),
-    ];
+    final ms = [...scenario(), mv(MovementKind.shipment, 0, buyer: 'P')];
     final r = boxBalancesByFactory(ms, personBuyerIds: {'P'});
     expectScenario(r);
     expect(r.containsKey('P'), isFalse);
   });
 
+  test('a person who left boxes here is counted like a factory', () {
+    final ms = [
+      mv(MovementKind.factoryBoxesIn, 50, buyer: 'P'),
+      mv(MovementKind.farmerBoxesOut, 50, farmer: 'f1', buyer: 'P'),
+      mv(MovementKind.delivery, 50, farmer: 'f1', buyer: 'P'),
+      mv(MovementKind.shipment, 30, buyer: 'P'),
+    ];
+    final r = boxBalancesByFactory(ms, personBuyerIds: {'P'})['P']!;
+    expect(r.broughtIn, 50);
+    expect(r.fullInAgency, 20);
+    expect(r.shippedFull, 30);
+    expect(r.owedToFactory, 20);
+    expect(boxBringerIds(ms), {'P'});
+    const buyers = [
+      Buyer(id: 'F', type: BuyerType.factory, name: 'معمل'),
+      Buyer(id: 'P', type: BuyerType.person, name: 'شخص بصناديق'),
+      Buyer(id: 'Q', type: BuyerType.person, name: 'شخص'),
+    ];
+    expect(boxOwnerBuyers(buyers, ms).map((b) => b.id), ['F', 'P']);
+  });
+
   // The person brings his own boxes (sometimes not full): count and tare
   // only serve the net, no box balance moves.
   test('person sale with boxes changes no box balance at all', () {
-    final ms = [
-      ...scenario(),
-      mv(MovementKind.shipment, 40, buyer: 'P'),
-    ];
+    final ms = [...scenario(), mv(MovementKind.shipment, 40, buyer: 'P')];
     final r = boxBalancesByFactory(ms, personBuyerIds: {'P'});
     expectScenario(r);
     expect(r.containsKey('P'), isFalse);
@@ -108,8 +135,13 @@ void main() {
       mv(MovementKind.delivery, 25, farmer: 'A', buyer: 'F', own: 10),
       mv(MovementKind.farmerEmptyReturn, 5, farmer: 'A', buyer: agencyBoxOwner),
       mv(MovementKind.boxesLost, 2, farmer: 'A', buyer: agencyBoxOwner),
-      mv(MovementKind.farmerBoxesOut, 9, farmer: 'A', buyer: agencyBoxOwner,
-          status: 'cancelled'),
+      mv(
+        MovementKind.farmerBoxesOut,
+        9,
+        farmer: 'A',
+        buyer: agencyBoxOwner,
+        status: 'cancelled',
+      ),
     ];
 
     test('the agency count: with farmers, lost, in the agency', () {
@@ -120,8 +152,7 @@ void main() {
       expect(a.inAgency, 200 - 23 - 2);
     });
 
-    test('factory boxes: the dates in agency boxes are moved into empties',
-        () {
+    test('factory boxes: the dates in agency boxes are moved into empties', () {
       final r = boxBalancesByFactory(ms, personBuyerIds: const {});
       expect(r.keys, ['F']);
       final f = r['F']!;
@@ -147,8 +178,13 @@ void main() {
       mv(MovementKind.farmerBoxesOut, 99, farmer: 'B', buyer: 'F'),
       mv(MovementKind.delivery, 15, farmer: 'A', buyer: 'F', own: 5),
       mv(MovementKind.farmerEmptyReturn, 20, farmer: 'A', buyer: 'G'),
-      mv(MovementKind.farmerBoxesOut, 7, farmer: 'A', buyer: 'G',
-          status: 'cancelled'),
+      mv(
+        MovementKind.farmerBoxesOut,
+        7,
+        farmer: 'A',
+        buyer: 'G',
+        status: 'cancelled',
+      ),
     ];
     final held = farmerBoxesByOwner('A', ms);
     expect(held, {'F': 20, agencyBoxOwner: 5});

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/firestore_paths.dart';
 import '../../data/providers.dart';
+import '../../domain/box_balances.dart';
 import '../../domain/models.dart';
 import '../../strings.dart';
 import '../../theme.dart';
@@ -48,10 +49,7 @@ String? lastUsedFactoryId(
   Iterable<Movement> movements,
   Iterable<Buyer> buyers,
 ) {
-  final factories = {
-    for (final b in buyers)
-      if (b.type == BuyerType.factory) b.id,
-  };
+  final factories = {for (final b in boxOwnerBuyers(buyers, movements)) b.id};
   final used =
       movements
           .where((m) => !m.isCancelled && factories.contains(m.buyerId))
