@@ -352,7 +352,13 @@ class _GradesCard extends ConsumerWidget {
       return i < 0 ? order.length : i;
     }
 
-    final grades = {...buyer.varieties, ...agreed.keys, ...last.keys}.toList()
+    final sent = sentGramsByVariety(buyer.id, movements);
+    final grades = {
+      ...buyer.varieties,
+      ...agreed.keys,
+      ...last.keys,
+      ...buyer.needGrams.keys,
+    }.toList()
       ..sort((a, b) => rank(a).compareTo(rank(b)));
     const head = TextStyle(
       fontFamily: appFontFamily,
@@ -374,41 +380,29 @@ class _GradesCard extends ConsumerWidget {
             isOwner ? S.buyerGradesEmptyOwner : S.buyerGradesEmpty,
             style: head.copyWith(fontSize: 15),
           )
-        else if (!isOwner)
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final g in grades)
-                Chip(
-                  label: Text(g),
-                  backgroundColor: gradeTint(g, order),
-                  side: BorderSide.none,
-                ),
-            ],
-          )
         else ...[
-          const Row(
-            children: [
-              Expanded(flex: 3, child: Text(S.varietyField, style: head)),
-              Expanded(
-                flex: 3,
-                child: Text(
-                  S.agreedPrice,
-                  style: head,
-                  textAlign: TextAlign.center,
+          if (isOwner)
+            const Row(
+              children: [
+                Expanded(flex: 3, child: Text(S.varietyField, style: head)),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    S.agreedPrice,
+                    style: head,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
-              Expanded(
-                flex: 3,
-                child: Text(
-                  S.lastPrice,
-                  style: head,
-                  textAlign: TextAlign.center,
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    S.lastPrice,
+                    style: head,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           for (final g in grades)
             Container(
               key: ValueKey('buyerGrade:$g'),
@@ -418,40 +412,56 @@ class _GradesCard extends ConsumerWidget {
                 color: gradeTint(g, order),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      g,
-                      style: cell.copyWith(fontWeight: FontWeight.w700),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          g,
+                          style: cell.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (isOwner) ...[
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            price(agreed[g]),
+                            key: ValueKey('agreed:$g'),
+                            textAlign: TextAlign.center,
+                            style: cell.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            price(last[g]),
+                            key: ValueKey('last:$g'),
+                            textAlign: TextAlign.center,
+                            style: cell,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      price(agreed[g]),
-                      key: ValueKey('agreed:$g'),
-                      textAlign: TextAlign.center,
-                      style: cell.copyWith(fontWeight: FontWeight.w700),
+                  if ((buyer.needGrams[g] ?? 0) > 0) ...[
+                    const SizedBox(height: 6),
+                    _NeedLine(
+                      grade: g,
+                      need: buyer.needGrams[g]!,
+                      sent: sent[g] ?? 0,
                     ),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      price(last[g]),
-                      key: ValueKey('last:$g'),
-                      textAlign: TextAlign.center,
-                      style: cell,
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text(S.pricePerKgNote, style: head),
-          ),
+          if (isOwner)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(S.pricePerKgNote, style: head),
+            ),
         ],
         if (isOwner)
           Align(
@@ -485,9 +495,27 @@ class _GradesDialogState extends ConsumerState<_GradesDialog> {
   late final Set<String> _picked = {
     ...widget.buyer.varieties,
     ...widget.agreed.keys,
+    ...widget.buyer.needGrams.keys,
   };
   final _price = <String, TextEditingController>{};
+  final _need = <String, TextEditingController>{};
   bool _showErrors = false;
+
+  TextEditingController _needCtl(String g) => _need.putIfAbsent(
+    g,
+    () => TextEditingController(
+      text: (widget.buyer.needGrams[g] ?? 0) > 0
+          ? kgText(widget.buyer.needGrams[g]!)
+          : '',
+    ),
+  );
+
+  bool _badNeed(String g) {
+    final t = _needCtl(g).text.trim();
+    if (t.isEmpty) return false;
+    final v = parseNumber(t);
+    return v == null || v <= 0;
+  }
 
   TextEditingController _ctl(String g) => _price.putIfAbsent(
     g,
@@ -498,7 +526,7 @@ class _GradesDialogState extends ConsumerState<_GradesDialog> {
 
   @override
   void dispose() {
-    for (final c in _price.values) {
+    for (final c in [..._price.values, ..._need.values]) {
       c.dispose();
     }
     super.dispose();
@@ -513,7 +541,7 @@ class _GradesDialogState extends ConsumerState<_GradesDialog> {
 
   Future<void> _save(List<String> all) async {
     setState(() => _showErrors = true);
-    if (_picked.any(_bad)) return;
+    if (_picked.any(_bad) || _picked.any(_badNeed)) return;
     final repo = ref.read(repoProvider);
     if (repo == null) return;
     final picked = [
@@ -527,6 +555,14 @@ class _GradesDialogState extends ConsumerState<_GradesDialog> {
     };
     if (!_sameList(picked, widget.buyer.varieties)) {
       await repo.setBuyerVarieties(widget.buyer.id, picked);
+    }
+    final needs = <String, int>{
+      for (final g in picked)
+        if (_needCtl(g).text.trim().isNotEmpty)
+          g: kgToGrams(parseNumber(_needCtl(g).text)!),
+    };
+    if (!_sameMap(needs, widget.buyer.needGrams)) {
+      await repo.setBuyerNeeds(widget.buyer.id, needs);
     }
     if (!_sameMap(prices, widget.agreed)) {
       await repo.setBuyerPrices(widget.buyer.id, prices);
@@ -548,6 +584,7 @@ class _GradesDialogState extends ConsumerState<_GradesDialog> {
       ...?settings?.activeVarieties,
       ...widget.buyer.varieties,
       ...widget.agreed.keys,
+      ...widget.buyer.needGrams.keys,
     }.toList();
     return AlertDialog(
       title: Text('${S.buyerGradesTitle} · ${widget.buyer.name}'),
@@ -556,37 +593,52 @@ class _GradesDialogState extends ConsumerState<_GradesDialog> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            for (final g in all)
-              Row(
-                children: [
-                  Expanded(
-                    flex: 4,
-                    child: CheckboxListTile(
-                      key: ValueKey('pickGrade:$g'),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(g),
-                      value: _picked.contains(g),
-                      onChanged: (v) => setState(
-                        () => v == true ? _picked.add(g) : _picked.remove(g),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: _picked.contains(g)
-                        ? NumberField(
-                            key: ValueKey('gradePrice:$g'),
-                            controller: _ctl(g),
-                            label: S.agreedPriceField,
-                            errorText: _showErrors && _bad(g)
-                                ? S.numberBad
-                                : null,
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
+            for (final g in all) ...[
+              CheckboxListTile(
+                key: ValueKey('pickGrade:$g'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(g),
+                value: _picked.contains(g),
+                onChanged: (v) => setState(
+                  () => v == true ? _picked.add(g) : _picked.remove(g),
+                ),
               ),
+              if (_picked.contains(g))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: NumberField(
+                          key: ValueKey('gradePrice:$g'),
+                          controller: _ctl(g),
+                          label: S.agreedPriceField,
+                          errorText: _showErrors && _bad(g)
+                              ? S.numberBad
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: NumberField(
+                          key: ValueKey('gradeNeed:$g'),
+                          controller: _needCtl(g),
+                          label: S.needField,
+                          errorText: _showErrors && _badNeed(g)
+                              ? S.numberBad
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            const Text(
+              S.buyerGradesNote,
+              style: TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
           ],
         ),
       ),
@@ -821,4 +873,58 @@ class _BoxSpecDialogState extends ConsumerState<_BoxSpecDialog> {
       ),
     ],
   );
+}
+
+/// "حاجتو 5000 كغ · بعثتلو 3200 · باقي 1800" with a bar of what was sent.
+class _NeedLine extends StatelessWidget {
+  const _NeedLine({
+    required this.grade,
+    required this.need,
+    required this.sent,
+  });
+
+  final String grade;
+  final int need;
+  final int sent;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = need - sent;
+    const small = TextStyle(fontFamily: appFontFamily, fontSize: 14);
+    return Column(
+      key: ValueKey('need:$grade'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text.rich(
+          TextSpan(
+            style: small,
+            children: [
+              TextSpan(text: S.needWants(formatKg(need))),
+              TextSpan(text: ' · ${S.needSent(formatKg(sent))} · '),
+              TextSpan(
+                text: left > 0
+                    ? S.needLeft(formatKg(left))
+                    : S.needDone,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: left > 0 ? AppColors.date : AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          key: ValueKey('needText:$grade'),
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: (sent / need).clamp(0.0, 1.0),
+            minHeight: 6,
+            color: AppColors.date,
+            backgroundColor: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
 }

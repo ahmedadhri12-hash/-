@@ -672,6 +672,17 @@ class AgencyRepository {
   Future<void> setBuyerVarieties(String buyerId, List<String> varieties) =>
       _amend(Paths.buyers, buyerId, {'varieties': varieties});
 
+  /// Grams wanted per grade; zero entries are dropped, none removes the field.
+  Future<void> setBuyerNeeds(String buyerId, Map<String, int> grams) {
+    final needs = [
+      for (final e in grams.entries)
+        if (e.value > 0) {'variety': e.key, 'grams': e.value},
+    ];
+    return _amend(Paths.buyers, buyerId, {
+      'needs': needs.isEmpty ? null : needs,
+    });
+  }
+
   /// How [buyerId]'s boxes look; an empty value removes the field.
   Future<void> setBuyerBoxSpec(String buyerId,
           {required String color, required String note}) =>

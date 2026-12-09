@@ -498,3 +498,23 @@ Map<String, int> lastSalePricesFor(
   }
   return out;
 }
+
+/// Agency net grams of each grade sent to [buyerId] on active trucks (from
+/// the trucks' variety lines; trucks without lines count nowhere).
+Map<String, int> sentGramsByVariety(
+  String buyerId,
+  Iterable<Movement> movements,
+) {
+  final out = <String, int>{};
+  for (final m in movements) {
+    if (m.isCancelled ||
+        m.kind != MovementKind.shipment ||
+        m.buyerId != buyerId) {
+      continue;
+    }
+    for (final l in m.varietyLines ?? const <VarietyLine>[]) {
+      out[l.variety] = (out[l.variety] ?? 0) + l.agencyNetGrams;
+    }
+  }
+  return out;
+}

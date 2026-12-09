@@ -71,6 +71,9 @@ class Buyer {
   /// unset) and a free note (type, marking...). Visible to workers.
   final String boxColor;
   final String boxNote;
+
+  /// Grams of each grade this buyer wants (0 / absent: not said).
+  final Map<String, int> needGrams;
   const Buyer({
     required this.id,
     required this.type,
@@ -80,6 +83,7 @@ class Buyer {
     this.varieties = const [],
     this.boxColor = '',
     this.boxNote = '',
+    this.needGrams = const {},
   });
 
   factory Buyer.fromMap(Map<String, dynamic> m) => Buyer(
@@ -91,6 +95,10 @@ class Buyer {
         varieties: ((m['varieties'] as List?) ?? const []).cast<String>(),
         boxColor: (m['boxColor'] as String?) ?? '',
         boxNote: (m['boxNote'] as String?) ?? '',
+        needGrams: {
+          for (final l in (m['needs'] as List?) ?? const [])
+            (l as Map)['variety'] as String: l['grams'] as int,
+        },
       );
 
   Map<String, dynamic> toMap() => {
@@ -102,6 +110,10 @@ class Buyer {
         'varieties': varieties,
         'boxColor': boxColor,
         'boxNote': boxNote,
+        'needs': [
+          for (final e in needGrams.entries)
+            {'variety': e.key, 'grams': e.value},
+        ],
       };
 
   @override
@@ -114,10 +126,12 @@ class Buyer {
       other.address == address &&
       _listEq(other.varieties, varieties) &&
       other.boxColor == boxColor &&
-      other.boxNote == boxNote;
+      other.boxNote == boxNote &&
+      other.needGrams.length == needGrams.length &&
+      needGrams.entries.every((e) => other.needGrams[e.key] == e.value);
   @override
   int get hashCode => Object.hash(id, type, name, phone, address,
-      Object.hashAll(varieties), boxColor, boxNote);
+      Object.hashAll(varieties), boxColor, boxNote, needGrams.length);
 }
 
 class Truck {

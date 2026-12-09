@@ -166,6 +166,10 @@ void main() {
       find.byKey(const ValueKey('gradePrice:صنف أول')),
       '3.2',
     );
+    await tester.enterText(
+      find.byKey(const ValueKey('gradeNeed:صنف أول')),
+      '5000',
+    );
     await tester.tap(find.byKey(const Key('saveBuyerGrades')));
     await tester.pumpAndSettle();
     expect((await db.doc('buyers/$id').get())['varieties'], ['صنف أول']);
@@ -177,10 +181,21 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('agreed:صنف أول'))).data,
       '3.200',
     );
+    expect((await db.doc('buyers/$id').get())['needs'], [
+      {'variety': 'صنف أول', 'grams': 5000000},
+    ]);
+    // The seeded truck has no grade lines: nothing counted as sent yet.
+    String needText() => tester
+        .widget<Text>(find.byKey(const ValueKey('needText:صنف أول')))
+        .textSpan!
+        .toPlainText();
+    expect(needText(), contains(S.needWants('5000 كغ')));
+    expect(needText(), contains(S.needLeft('5000 كغ')));
 
     // The worker sees the grade, never a price.
     await pumpAt(tester, db, uid: 'worker1', location: '/buyers/$id');
-    expect(find.widgetWithText(Chip, 'صنف أول'), findsOneWidget);
+    expect(find.byKey(const ValueKey('buyerGrade:صنف أول')), findsOneWidget);
+    expect(needText(), contains(S.needWants('5000 كغ')));
     expect(find.text('3.200'), findsNothing);
     expect(find.byKey(const Key('editBuyerGrades')), findsNothing);
   });

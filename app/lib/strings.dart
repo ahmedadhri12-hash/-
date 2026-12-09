@@ -121,6 +121,14 @@ class S {
   static const pricePerKgNote = 'الأسوام بالدينار للكيلو.';
   static const editBuyerGrades = 'بدّل الأصناف والأسوام';
 
+  static String needWants(String kg) => 'حاجتو $kg';
+  static String needSent(String kg) => 'بعثتلو $kg';
+  static String needLeft(String kg) => 'باقي $kg';
+  static const needDone = 'كمّل ✓';
+  static const needField = 'الكمية (كغ)';
+  static const buyerGradesNote =
+      'الكمية اللي حاجتو بيها تبان للخدّامة زادة، الأسوام لا.';
+
   // Buyer boxes card.
   static const buyerBoxesTitle = 'الصناديق متاعو';
   static const boxSpecEmpty = 'ما تكتبتش مواصفات الصناديق.';

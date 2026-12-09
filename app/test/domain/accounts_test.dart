@@ -468,4 +468,31 @@ void main() {
       ]);
     });
   });
+
+  test('sent grams per grade come from the trucks\' grade lines', () {
+    Movement truck(String buyer, List<VarietyLine> lines,
+            {String status = 'active'}) =>
+        Movement(
+          id: 't${lines.length}$buyer$status',
+          kind: MovementKind.shipment,
+          date: DateTime(2026, 12, 1),
+          seasonId: 's1',
+          buyerId: buyer,
+          boxCount: 1,
+          varietyLines: lines,
+          status: status,
+          createdBy: 'u',
+        );
+    final ms = [
+      truck('F', const [
+        VarietyLine(variety: 'أ', agencyNetGrams: 1000),
+        VarietyLine(variety: 'ب', agencyNetGrams: 500),
+      ]),
+      truck('F', const [VarietyLine(variety: 'أ', agencyNetGrams: 200)]),
+      truck('F', const [VarietyLine(variety: 'أ', agencyNetGrams: 999)],
+          status: 'cancelled'),
+      truck('G', const [VarietyLine(variety: 'أ', agencyNetGrams: 7)]),
+    ];
+    expect(sentGramsByVariety('F', ms), {'أ': 1200, 'ب': 500});
+  });
 }
