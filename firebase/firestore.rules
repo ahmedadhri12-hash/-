@@ -288,8 +288,10 @@ service cloud.firestore {
     // -------------------------------------------------------------- photos
 
     match /photos/{id} {
+      // Box photos (how a buyer's boxes look) are for every staff member.
       allow read: if isOwner()
-        || (signedIn() && resource.data.createdBy == me());
+        || (signedIn() && resource.data.createdBy == me())
+        || (isStaff() && resource.data.partyType == 'buyerBoxes');
       allow create: if isStaff() && validCreate('photos', id);
       // Cancel only.
       allow update: if isOwner() && validUpdate('photos', id)
@@ -301,7 +303,8 @@ service cloud.firestore {
 
     match /photoData/{id} {
       allow read: if isOwner()
-        || (signedIn() && resource.data.createdBy == me());
+        || (signedIn() && resource.data.createdBy == me())
+        || (isStaff() && resource.data.get('shared', false) == true);
       allow create: if isStaff()
         && request.resource.data.createdBy == me()
         && request.resource.data.jpeg is bytes

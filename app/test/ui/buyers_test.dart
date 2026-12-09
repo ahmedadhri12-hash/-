@@ -88,7 +88,7 @@ void main() {
     final (db, id) = await _seeded();
     await pumpAt(tester, db, uid: 'worker1', location: '/buyers/$id');
     expect(find.text('معمل الواحة'), findsWidgets);
-    expect(find.textContaining('100 صندوق'), findsOneWidget);
+    expect(find.textContaining('100 صندوق · '), findsOneWidget);
     expect(find.textContaining(RegExp(r'\d د$')), findsNothing);
     expect(find.text(S.owesMe), findsNothing);
     expect(find.text(S.accountTitle), findsNothing);
@@ -183,6 +183,57 @@ void main() {
     expect(find.widgetWithText(Chip, 'صنف أول'), findsOneWidget);
     expect(find.text('3.200'), findsNothing);
     expect(find.byKey(const Key('editBuyerGrades')), findsNothing);
+  });
+
+  testWidgets('owner describes the boxes; everyone sees them with the counts',
+      (tester) async {
+    final (db, id) = await _seeded();
+    await repoFor(db).addMovement(
+      Movement(
+        id: '',
+        kind: MovementKind.factoryBoxesIn,
+        date: DateTime(2026, 12, 1),
+        seasonId: 's1',
+        buyerId: id,
+        boxCount: 300,
+        createdBy: 'owner1',
+      ),
+    );
+    await pumpAt(tester, db, uid: 'owner1', location: '/buyers/$id');
+    expect(find.text(S.boxSpecEmpty), findsOneWidget);
+    void count(String key, int n) => expect(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.text(S.boxesCount(n)),
+      ),
+      findsOneWidget,
+    );
+    count('boxesIn', 300);
+    count('boxesShipped', 100);
+    count('boxesOwed', 200);
+
+    await tester.tap(find.byKey(const Key('editBoxSpec')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('boxColor:green')));
+    await tester.enterText(
+      find.byKey(const Key('boxNoteField')),
+      'بلاستيك، مكتوب عليه الواحة',
+    );
+    await tester.tap(find.byKey(const Key('saveBoxSpec')));
+    await tester.pumpAndSettle();
+    final stored = (await db.doc('buyers/$id').get()).data()!;
+    expect(stored['boxColor'], 'green');
+    expect(stored['boxNote'], 'بلاستيك، مكتوب عليه الواحة');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('boxColorName'))).data,
+      'أخضر',
+    );
+
+    // The worker sees the description and the counts, cannot edit them.
+    await pumpAt(tester, db, uid: 'worker1', location: '/buyers/$id');
+    expect(find.byKey(const Key('boxNote')), findsOneWidget);
+    expect(find.byKey(const Key('boxesOwed')), findsOneWidget);
+    expect(find.byKey(const Key('editBoxSpec')), findsNothing);
   });
 }
 

@@ -585,6 +585,23 @@ describe('photos and photoData', () => {
     await assertFails(getDocs(collection(db, 'photos')));
   });
 
+  test('every staff member sees box photos, outsiders do not', async () => {
+    await seed('photos/bx', {
+      ...STORED_PHOTO, partyType: 'buyerBoxes', partyId: 'b1', createdBy: OWNER,
+      createdAt: Timestamp.now(),
+    });
+    await seed('photoData/bx', { jpeg: thumb, createdBy: OWNER, shared: true });
+    const db = as(W2);
+    await assertSucceeds(getDoc(doc(db, 'photos/bx')));
+    await assertSucceeds(getDoc(doc(db, 'photoData/bx')));
+    await assertSucceeds(getDocs(query(collection(db, 'photos'),
+      where('partyType', '==', 'buyerBoxes'), where('partyId', '==', 'b1'))));
+    await assertFails(getDocs(query(collection(db, 'photos'),
+      where('partyType', '==', 'farmer'), where('partyId', '==', 'f1'))));
+    await assertFails(getDoc(doc(as('stranger'), 'photos/bx')));
+    await assertFails(getDoc(doc(as('stranger'), 'photoData/bx')));
+  });
+
   test('owner reads every photo', async () => {
     await assertSucceeds(getDocs(collection(as(OWNER), 'photos')));
     await assertSucceeds(getDoc(doc(as(OWNER), 'photoData/p2')));

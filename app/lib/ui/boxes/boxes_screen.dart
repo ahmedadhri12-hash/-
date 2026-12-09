@@ -8,6 +8,7 @@ import '../../domain/models.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../movements/movement_actions.dart';
+import '../widgets/box_color.dart';
 import '../widgets/stat_card.dart';
 
 /// The box movements a user can enter, in the order they are offered.
@@ -53,22 +54,49 @@ Future<void> showBoxKindSheet(BuildContext context) =>
 
 /// One factory's box balances (counts only, no money).
 class FactoryBoxRows extends StatelessWidget {
-  const FactoryBoxRows({super.key, required this.name, required this.balance});
+  const FactoryBoxRows({
+    super.key,
+    required this.name,
+    required this.balance,
+    this.colorKey = '',
+  });
 
   final String name;
   final FactoryBoxBalance balance;
+
+  /// The owner's box colour (Buyer.boxColor), shown beside the name.
+  final String colorKey;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        name,
-        style: const TextStyle(
-          fontFamily: appFontFamily,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
+      Row(
+        children: [
+          Flexible(
+            child: Text(
+              name,
+              style: const TextStyle(
+                fontFamily: appFontFamily,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (boxColorName(colorKey).isNotEmpty) ...[
+            const SizedBox(width: 8),
+            BoxColorDot(colorKey),
+            const SizedBox(width: 4),
+            Text(
+              boxColorName(colorKey),
+              style: const TextStyle(
+                fontFamily: appFontFamily,
+                fontSize: 14,
+                color: AppColors.muted,
+              ),
+            ),
+          ],
+        ],
       ),
       LabelValueRow(label: S.emptyInAgency, value: '${balance.emptyInAgency}'),
       LabelValueRow(label: S.withFarmers, value: '${balance.withFarmers}'),
@@ -134,6 +162,11 @@ Map<String, String> buyerNames(List<Buyer> buyers) => {
   for (final b in buyers) b.id: b.name,
 };
 
+/// Box colour key by buyer id.
+Map<String, String> buyerBoxColors(List<Buyer> buyers) => {
+  for (final b in buyers) b.id: b.boxColor,
+};
+
 /// "الصناديق" tab: balances per factory and the entry to record a movement.
 /// Counts only, so owner and worker both see it.
 class BoxesScreen extends ConsumerWidget {
@@ -142,7 +175,9 @@ class BoxesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final movements = ref.watch(movementsProvider).value ?? const <Movement>[];
-    final names = buyerNames(ref.watch(buyersProvider).value ?? const []);
+    final buyers = ref.watch(buyersProvider).value ?? const <Buyer>[];
+    final names = buyerNames(buyers);
+    final colors = buyerBoxColors(buyers);
     final personIds = ref.watch(personBuyerIdsProvider);
     final balances = personIds == null
         ? const <String, FactoryBoxBalance>{}
@@ -179,6 +214,7 @@ class BoxesScreen extends ConsumerWidget {
                       child: FactoryBoxRows(
                         name: names[o] ?? '',
                         balance: balances[o]!,
+                        colorKey: colors[o] ?? '',
                       ),
                     ),
                   ),

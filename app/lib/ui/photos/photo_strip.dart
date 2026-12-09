@@ -20,11 +20,17 @@ class PhotoStrip extends ConsumerStatefulWidget {
     required this.partyType,
     required this.partyId,
     this.movementId,
+    this.title = S.photosTitle,
+    this.ownerAddsOnly = false,
   });
 
   final PhotoPartyType partyType;
   final String partyId;
   final String? movementId;
+  final String title;
+
+  /// Only the owner gets the add button (box photos).
+  final bool ownerAddsOnly;
 
   @override
   ConsumerState<PhotoStrip> createState() => _PhotoStripState();
@@ -65,7 +71,7 @@ class _PhotoStripState extends ConsumerState<PhotoStrip> {
         const <PhotoThumb>[];
     final isOwner = ref.watch(isOwnerProvider);
     return SectionCard(
-      title: S.photosTitle,
+      title: widget.title,
       children: [
         if (photos.isEmpty)
           const Text(
@@ -87,12 +93,14 @@ class _PhotoStripState extends ConsumerState<PhotoStrip> {
               ],
             ),
           ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add_a_photo),
-          label: const Text(S.addPhoto),
-          onPressed: _busy ? null : _add,
-        ),
+        if (isOwner || !widget.ownerAddsOnly) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add_a_photo),
+            label: const Text(S.addPhoto),
+            onPressed: _busy ? null : _add,
+          ),
+        ],
       ],
     );
   }

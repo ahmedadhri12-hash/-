@@ -18,7 +18,9 @@ enum Role { owner, worker, chief }
 
 enum PaymentDirection { fromBuyer, toFarmer }
 
-enum PhotoPartyType { farmer, buyer, truck }
+/// buyerBoxes: photos of a buyer's boxes (partyId = buyer id); every staff
+/// member can see them.
+enum PhotoPartyType { farmer, buyer, truck, buyerBoxes }
 
 T _enumByName<T extends Enum>(List<T> values, Object? name) =>
     values.byName(name as String);
@@ -64,6 +66,11 @@ class Buyer {
 
   /// The date grades this buyer takes (prices are owner-only, elsewhere).
   final List<String> varieties;
+
+  /// How this buyer's boxes look: a colour key (see box_color.dart, '' when
+  /// unset) and a free note (type, marking...). Visible to workers.
+  final String boxColor;
+  final String boxNote;
   const Buyer({
     required this.id,
     required this.type,
@@ -71,6 +78,8 @@ class Buyer {
     this.phone = '',
     this.address = '',
     this.varieties = const [],
+    this.boxColor = '',
+    this.boxNote = '',
   });
 
   factory Buyer.fromMap(Map<String, dynamic> m) => Buyer(
@@ -80,6 +89,8 @@ class Buyer {
         phone: (m['phone'] as String?) ?? '',
         address: (m['address'] as String?) ?? '',
         varieties: ((m['varieties'] as List?) ?? const []).cast<String>(),
+        boxColor: (m['boxColor'] as String?) ?? '',
+        boxNote: (m['boxNote'] as String?) ?? '',
       );
 
   Map<String, dynamic> toMap() => {
@@ -89,6 +100,8 @@ class Buyer {
         'phone': phone,
         'address': address,
         'varieties': varieties,
+        'boxColor': boxColor,
+        'boxNote': boxNote,
       };
 
   @override
@@ -99,10 +112,12 @@ class Buyer {
       other.name == name &&
       other.phone == phone &&
       other.address == address &&
-      _listEq(other.varieties, varieties);
+      _listEq(other.varieties, varieties) &&
+      other.boxColor == boxColor &&
+      other.boxNote == boxNote;
   @override
-  int get hashCode =>
-      Object.hash(id, type, name, phone, address, Object.hashAll(varieties));
+  int get hashCode => Object.hash(id, type, name, phone, address,
+      Object.hashAll(varieties), boxColor, boxNote);
 }
 
 class Truck {

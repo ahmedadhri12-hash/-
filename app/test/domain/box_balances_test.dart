@@ -40,6 +40,9 @@ void main() {
     expect(f.withFarmers, 20);
     expect(f.fullInAgency, 5);
     expect(f.lost, 2);
+    expect(f.broughtIn, 100);
+    expect(f.returnedToFactory, 10);
+    expect(f.shippedFull, 20);
   }
 
   test('factory scenario', () {

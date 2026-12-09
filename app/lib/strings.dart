@@ -120,6 +120,20 @@ class S {
   static const agreedPriceField = 'السوم (د/كغ)';
   static const pricePerKgNote = 'الأسوام بالدينار للكيلو.';
   static const editBuyerGrades = 'بدّل الأصناف والأسوام';
+
+  // Buyer boxes card.
+  static const buyerBoxesTitle = 'الصناديق متاعو';
+  static const boxSpecEmpty = 'ما تكتبتش مواصفات الصناديق.';
+  static const boxColorLabel = 'لون الصندوق';
+  static const boxNoteLabel = 'المواصفات (النوع، العلامة المكتوبة عليه…)';
+  static const editBoxSpec = 'بدّل مواصفات الصناديق';
+  static const boxesBroughtIn = 'جاب في الكل';
+  static const boxesReturnedToFactory = 'رجّعتلو فارغين';
+  static const boxesShippedFull = 'خرجو معبّيين في الكاميونات';
+  static const boxesLostTotal = 'ضايعين عند الفلاحة';
+  static const boxesStillOwed = 'باقي عليّ نرجّعلو';
+  static const boxPhotosTitle = 'صور الصناديق';
+  static const noColor = 'بلا لون';
   static const noTrucks = 'ما فما حتى كاميو';
   static String boxesCount(int n) => '$n صندوق';
   static const factoryWeight = 'وزن المعمل';

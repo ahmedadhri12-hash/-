@@ -328,6 +328,9 @@ final photosProvider =
         key.$1,
         key.$2,
         movementId: key.$3,
-        ownOnly: !ref.watch(isOwnerProvider),
+        // Box photos are shared with every staff member.
+        ownOnly:
+            !ref.watch(isOwnerProvider) &&
+            key.$1 != PhotoPartyType.buyerBoxes,
       );
     });

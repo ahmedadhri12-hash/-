@@ -237,6 +237,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: FactoryBoxRows(
                   name: names[o] ?? '',
                   balance: summary.boxes[o]!,
+                  colorKey:
+                      buyerBoxColors(
+                        ref.watch(buyersProvider).value ?? const [],
+                      )[o] ??
+                      '',
                 ),
               ),
         ],

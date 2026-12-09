@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../domain/accounts.dart';
+import '../../domain/box_balances.dart';
 import '../../domain/models.dart';
 import '../../domain/units.dart';
 import '../../strings.dart';
@@ -12,6 +13,7 @@ import '../export/export_actions.dart';
 import '../format.dart';
 import '../money/money_actions.dart';
 import '../movements/movement_actions.dart';
+import '../widgets/box_color.dart';
 import '../widgets/call_button.dart';
 import '../widgets/number_field.dart';
 import '../widgets/stat_card.dart';
@@ -20,12 +22,20 @@ import 'buyers_list_screen.dart';
 /// Buyer file. Workers see trucks with boxes and agency weight only; the
 /// account and per-truck sale values are owner-only.
 class BuyerFileScreen extends ConsumerWidget {
-  const BuyerFileScreen({super.key, required this.buyerId, this.photosSlot});
+  const BuyerFileScreen({
+    super.key,
+    required this.buyerId,
+    this.photosSlot,
+    this.boxPhotosSlot,
+  });
 
   final String buyerId;
 
   /// The photos section (the app passes a PhotoStrip).
   final Widget? photosSlot;
+
+  /// Photos of this buyer's boxes (the app passes a PhotoStrip).
+  final Widget? boxPhotosSlot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -111,6 +121,8 @@ class BuyerFileScreen extends ConsumerWidget {
             ],
           ),
           _GradesCard(buyer: buyer, isOwner: isOwner, movements: movements),
+          _BoxesCard(buyer: buyer, isOwner: isOwner, movements: movements),
+          ?boxPhotosSlot,
           if (isOwner)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -591,4 +603,222 @@ class _GradesDialogState extends ConsumerState<_GradesDialog> {
       ],
     );
   }
+}
+
+/// How this buyer's boxes look (colour + note, everyone sees it) and, for a
+/// factory, where its boxes are: brought, given back, left full on trucks,
+/// still with farmers / in the agency, and what the agency still owes.
+class _BoxesCard extends StatelessWidget {
+  const _BoxesCard({
+    required this.buyer,
+    required this.isOwner,
+    required this.movements,
+  });
+
+  final Buyer buyer;
+  final bool isOwner;
+  final List<Movement> movements;
+
+  @override
+  Widget build(BuildContext context) {
+    const muted = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 15,
+      color: AppColors.muted,
+    );
+    final colorName = boxColorName(buyer.boxColor);
+    final hasSpec = colorName.isNotEmpty || buyer.boxNote.isNotEmpty;
+    final b = buyer.type == BuyerType.factory
+        ? boxBalancesByFactory(
+                movements,
+                personBuyerIds: const {},
+              )[buyer.id] ??
+              FactoryBoxBalance()
+        : null;
+    return SectionCard(
+      title: S.buyerBoxesTitle,
+      children: [
+        if (!hasSpec)
+          const Text(S.boxSpecEmpty, style: muted)
+        else
+          Container(
+            key: const Key('boxSpec'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.date.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (colorName.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: BoxColorDot(buyer.boxColor, size: 26),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (colorName.isNotEmpty)
+                        Text(
+                          colorName,
+                          key: const Key('boxColorName'),
+                          style: const TextStyle(
+                            fontFamily: appFontFamily,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      if (buyer.boxNote.isNotEmpty)
+                        Text(
+                          buyer.boxNote,
+                          key: const Key('boxNote'),
+                          style: const TextStyle(
+                            fontFamily: appFontFamily,
+                            fontSize: 16,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (isOwner)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              key: const Key('editBoxSpec'),
+              icon: const Icon(Icons.palette_outlined),
+              label: const Text(S.editBoxSpec),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => _BoxSpecDialog(buyer: buyer),
+              ),
+            ),
+          ),
+        if (b != null) ...[
+          const Divider(height: 20),
+          _count('boxesIn', S.boxesBroughtIn, b.broughtIn),
+          _count('boxesBack', S.boxesReturnedToFactory, b.returnedToFactory),
+          _count('boxesShipped', S.boxesShippedFull, b.shippedFull),
+          _count('boxesFarmers', S.withFarmers, b.withFarmers),
+          _count('boxesEmpty', S.emptyInAgency, b.emptyInAgency),
+          _count('boxesFull', S.fullInAgency, b.fullInAgency),
+          if (b.lost != 0) _count('boxesLost', S.boxesLostTotal, b.lost),
+          _count(
+            'boxesOwed',
+            S.boxesStillOwed,
+            b.owedToFactory,
+            color: b.owedToFactory > 0 ? AppColors.negative : null,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _count(
+    String key,
+    String label,
+    int n, {
+    Color? color,
+  }) => KeyedSubtree(
+    key: ValueKey(key),
+    child: LabelValueRow(
+      label: label,
+      value: S.boxesCount(n),
+      valueColor: color ?? AppColors.ink,
+    ),
+  );
+}
+
+class _BoxSpecDialog extends ConsumerStatefulWidget {
+  const _BoxSpecDialog({required this.buyer});
+
+  final Buyer buyer;
+
+  @override
+  ConsumerState<_BoxSpecDialog> createState() => _BoxSpecDialogState();
+}
+
+class _BoxSpecDialogState extends ConsumerState<_BoxSpecDialog> {
+  late String _color = widget.buyer.boxColor;
+  late final _note = TextEditingController(text: widget.buyer.boxNote);
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final repo = ref.read(repoProvider);
+    if (repo == null) return;
+    if (_color != widget.buyer.boxColor ||
+        _note.text.trim() != widget.buyer.boxNote) {
+      await repo.setBuyerBoxSpec(
+        widget.buyer.id,
+        color: _color,
+        note: _note.text,
+      );
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('${S.buyerBoxesTitle} · ${widget.buyer.name}'),
+    content: SizedBox(
+      width: double.maxFinite,
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          const Text(S.boxColorLabel),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                key: const ValueKey('boxColor:'),
+                label: const Text(S.noColor),
+                selected: _color.isEmpty,
+                onSelected: (_) => setState(() => _color = ''),
+              ),
+              for (final e in boxColors.entries)
+                ChoiceChip(
+                  key: ValueKey('boxColor:${e.key}'),
+                  avatar: BoxColorDot(e.key),
+                  label: Text(e.value.$1),
+                  selected: _color == e.key,
+                  onSelected: (_) => setState(() => _color = e.key),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('boxNoteField'),
+            controller: _note,
+            maxLines: 3,
+            minLines: 1,
+            decoration: const InputDecoration(labelText: S.boxNoteLabel),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text(S.cancel),
+      ),
+      FilledButton(
+        key: const Key('saveBoxSpec'),
+        onPressed: _save,
+        child: const Text(S.save),
+      ),
+    ],
+  );
 }

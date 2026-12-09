@@ -229,6 +229,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/buyers/:id',
         builder: (_, st) => BuyerFileScreen(
           buyerId: st.pathParameters['id']!,
+          boxPhotosSlot: PhotoStrip(
+            key: const Key('boxPhotos'),
+            partyType: PhotoPartyType.buyerBoxes,
+            partyId: st.pathParameters['id']!,
+            title: S.boxPhotosTitle,
+            ownerAddsOnly: true,
+          ),
           photosSlot: PhotoStrip(
             partyType: PhotoPartyType.buyer,
             partyId: st.pathParameters['id']!,

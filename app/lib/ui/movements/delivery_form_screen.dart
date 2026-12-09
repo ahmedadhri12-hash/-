@@ -8,6 +8,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
+import '../widgets/box_color.dart';
 import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
 import 'movement_actions.dart';
@@ -325,7 +326,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               key: const Key('factoryPicker'),
               label: S.boxOwner,
               items: factories,
-              labelOf: (b) => b.name,
+              labelOf: boxOwnerLabel,
               value: factory,
               errorText: pickErr(factory),
               onChanged: (b) => setState(() => _factoryId = b.id),

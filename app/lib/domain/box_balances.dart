@@ -7,6 +7,12 @@ class FactoryBoxBalance {
   int withFarmers = 0;
   int fullInAgency = 0;
   int lost = 0;
+
+  /// Totals over the movements: boxes the factory brought, empties given
+  /// back to it, and full boxes that left on its trucks.
+  int broughtIn = 0;
+  int returnedToFactory = 0;
+  int shippedFull = 0;
 }
 
 /// Box owner id of the agency's own boxes (stored as the movement's
@@ -89,9 +95,11 @@ Map<String, FactoryBoxBalance> boxBalancesByFactory(
       case MovementKind.factoryBoxesIn:
         b.owedToFactory += n;
         b.emptyInAgency += n;
+        b.broughtIn += n;
       case MovementKind.factoryBoxesReturn:
         b.owedToFactory -= n;
         b.emptyInAgency -= n;
+        b.returnedToFactory += n;
       case MovementKind.farmerBoxesOut:
         b.emptyInAgency -= n;
         b.withFarmers += n;
@@ -108,6 +116,7 @@ Map<String, FactoryBoxBalance> boxBalancesByFactory(
       case MovementKind.shipment:
         b.owedToFactory -= n;
         b.fullInAgency -= n;
+        b.shippedFull += n;
       case MovementKind.boxesLost:
         b.withFarmers -= n;
         b.lost += n;

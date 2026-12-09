@@ -672,6 +672,14 @@ class AgencyRepository {
   Future<void> setBuyerVarieties(String buyerId, List<String> varieties) =>
       _amend(Paths.buyers, buyerId, {'varieties': varieties});
 
+  /// How [buyerId]'s boxes look; an empty value removes the field.
+  Future<void> setBuyerBoxSpec(String buyerId,
+          {required String color, required String note}) =>
+      _amend(Paths.buyers, buyerId, {
+        'boxColor': color.isEmpty ? null : color,
+        'boxNote': note.trim().isEmpty ? null : note.trim(),
+      });
+
   /// The agreed price per kg (millimes) of each grade for [buyerId]; owner
   /// only, one doc per buyer (id = buyer id).
   Future<void> setBuyerPrices(String buyerId, Map<String, int> prices) async {
@@ -926,6 +934,8 @@ class AgencyRepository {
     b.set(_col(Paths.photoData).doc(ref.id), {
       'jpeg': Blob(jpeg),
       'createdBy': uid,
+      // Box photos are readable by every staff member (rules).
+      if (partyType == PhotoPartyType.buyerBoxes) 'shared': true,
     });
     _commit(b);
     return ref.id;
