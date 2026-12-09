@@ -208,6 +208,7 @@ class S {
   // (truck form).
   static const boxOwnerCol = 'مولى الصناديق';
   static const owedCol = 'عليّ';
+  static const heldByOwnerTitle = 'الصناديق اللي عندو متاع شكون:';
   static const farmerHoldsNone = 'الفلاح ما عندوش صناديق مسجّلة.';
   static const farmerHolds = 'عندو:';
   static String heldOf(int n, String owner) => '$n صندوق متاع $owner';

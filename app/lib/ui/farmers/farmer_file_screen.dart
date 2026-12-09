@@ -13,6 +13,8 @@ import '../export/export_actions.dart';
 import '../format.dart';
 import '../money/money_actions.dart';
 import '../movements/movement_actions.dart';
+import '../boxes/boxes_screen.dart' show buyerNames;
+import '../widgets/box_color.dart';
 import '../widgets/call_button.dart';
 import '../widgets/money_text.dart';
 import '../widgets/stat_card.dart';
@@ -41,6 +43,17 @@ class FarmerFileScreen extends ConsumerWidget {
     final isOwner = ref.watch(isOwnerProvider);
     final movements = ref.watch(movementsProvider).value ?? const <Movement>[];
     final boxes = farmerBoxBalance(farmerId, movements);
+    // Whose boxes he holds, most first.
+    final held = farmerBoxesByOwner(farmerId, movements);
+    final heldOwners = held.keys.toList()
+      ..sort((a, b) => held[b]!.compareTo(held[a]!));
+    final allBuyers = ref.watch(buyersProvider).value ?? const <Buyer>[];
+    final names = buyerNames(allBuyers);
+    final colorOf = {for (final b in allBuyers) b.id: b.boxColor};
+    String ownerLabel(String o) {
+      final b = allBuyers.where((x) => x.id == o).firstOrNull;
+      return b == null ? (names[o] ?? '') : boxOwnerLabel(b);
+    }
     final deliveries =
         movements
             .where(
@@ -107,6 +120,46 @@ class FarmerFileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (held.isNotEmpty) ...[
+                const Divider(height: 20),
+                const Text(
+                  S.heldByOwnerTitle,
+                  style: TextStyle(
+                    fontFamily: appFontFamily,
+                    fontSize: 15,
+                    color: AppColors.muted,
+                  ),
+                ),
+                for (final o in heldOwners)
+                  Padding(
+                    key: ValueKey('heldBy:$o'),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        BoxColorDot(colorOf[o] ?? '', size: 16),
+                        if ((colorOf[o] ?? '').isNotEmpty)
+                          const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            ownerLabel(o),
+                            style: const TextStyle(
+                              fontFamily: appFontFamily,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          S.boxesCount(held[o]!),
+                          style: const TextStyle(
+                            fontFamily: appFontFamily,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ],
           ),
           Padding(

@@ -104,6 +104,14 @@ void main() {
     expect(find.text('صافي 500 كغ'), findsOneWidget);
     expect(find.text('50'), findsOneWidget);
     expect(find.text('25'), findsOneWidget);
+    // Whose boxes the 25 still held are.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('heldBy:b1')),
+        matching: find.text(S.boxesCount(25)),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining(RegExp(r'\d د$')), findsNothing);
     expect(find.text(S.accountTitle), findsNothing);
     expect(find.text(S.iOweHim), findsNothing);
@@ -124,12 +132,15 @@ void main() {
         seasonId: 's1',
       ),
     );
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpAt(tester, db, uid: 'owner1', location: '/farmers/$id');
     expect(find.text('السوم 2.500 د'), findsOneWidget);
     expect(find.text('1250.000 د'), findsNWidgets(2)); // line value + الجملة
     expect(find.text(S.accountTotal), findsOneWidget);
     expect(find.text(S.accountPaid), findsOneWidget);
-    expect(find.text('250.000 د'), findsOneWidget);
+    expect(find.text('250.000 د'), findsWidgets); // paid + payments list
     expect(find.text('1000.000 د'), findsOneWidget); // يسالني
   });
 
