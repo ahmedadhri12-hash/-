@@ -10,6 +10,9 @@ class AppColors {
   static const ink = Color(0xFF1F2D22);
   static const muted = Color(0xFF6C7C6E);
   static const accent = Color(0xFFC9962B);
+
+  /// Deglet Nour amber: the dates in stock.
+  static const date = Color(0xFFB87318);
   static const positive = Color(0xFF2F7D45);
   static const negative = Color(0xFFB5452F);
 }

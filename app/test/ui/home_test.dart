@@ -249,8 +249,7 @@ void main() {
       // Per grade: in, out and left in one row.
       final row = find.byKey(const ValueKey('variety:صنف أول'));
       expect(row, findsOneWidget);
-      expect(find.text(S.datesByVariety), findsOneWidget);
-      expect(find.text(S.varietyCol), findsOneWidget);
+      expect(find.text(S.datesHeroTitle), findsOneWidget);
       Finder inTable(String t) => find.descendant(
         of: find.byKey(const Key('varietyTable')),
         matching: find.text(t),
@@ -325,7 +324,7 @@ void main() {
     final db = await _scenario();
     final c = await pumpAt(tester, db, uid: 'worker1', location: '/');
     expect(find.text(S.emptyInAgency), findsOneWidget);
-    expect(find.text(S.datesCardTitle), findsOneWidget);
+    expect(find.text(S.datesHeroTitle), findsOneWidget);
     expect(find.text(S.approxProfit), findsNothing);
     expect(find.text(S.moneySection), findsNothing);
     expect(find.text(S.factoriesOweMe), findsNothing);

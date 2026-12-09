@@ -212,12 +212,10 @@ class S {
   static const withFarmers = 'عند الفلاحة';
   static const owedToFactories = 'دين عليّ للمعامل';
   static const fullInAgency = 'معبيين في الوكالة';
-  static const datesCardTitle = 'التمر';
   static const datesIn = 'دخل';
   static const datesOut = 'خرج';
-  static const datesByVariety = 'حسب الصنف (كغ)';
-  static const varietyCol = 'الصنف';
   static const datesLeftCol = 'باقي';
+  static const datesHeroTitle = 'التمر في الوكالة';
   static const attendanceTitle = 'البوانتاج';
   static const homeAttendance = 'البوانتاج';
   static const homeStaff = 'الخدّامة والسالير';

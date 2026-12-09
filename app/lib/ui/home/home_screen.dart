@@ -117,17 +117,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             selected: _period,
             onSelected: (p) => setState(() => _period = p),
           ),
+          _datesCard(summary, upTo, range, isOwner),
           if (personIds == null)
-            const Card(
+            const Padding(
               key: Key('boxesLoading'),
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
             )
           else
             _boxesCard(summary, names, upTo),
-          _datesCard(summary, upTo, range, isOwner),
           if (isOwner) OwnerSections(range: range, movements: movements),
           _buttons(context, isOwner),
         ],
@@ -143,81 +141,106 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final owners = summary.boxes.keys.toList()
       ..sort((a, b) => (names[a] ?? '').compareTo(names[b] ?? ''));
     final agency = agencyBoxesOf(ref, upTo);
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => setState(() => _showFactories = !_showFactories),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _CardTitle(S.boxesTitle),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: StatCard(
-                      key: const Key('boxesEmpty'),
-                      background: gradeTints[2],
-                      value: '${summary.totalEmptyInAgency}',
-                      label: S.emptyInAgency,
-                    ),
-                  ),
-                  Expanded(
-                    child: StatCard(
-                      key: const Key('boxesWithFarmers'),
-                      background: gradeTints[1],
-                      value: '${summary.totalWithFarmers}',
-                      label: S.withFarmers,
-                    ),
-                  ),
-                ],
+    Widget figure(
+      Key key,
+      String value,
+      String label,
+      Color tint, {
+      Color color = AppColors.ink,
+    }) => Expanded(
+      child: Container(
+        key: key,
+        color: tint,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        child: Column(
+          children: [
+            Text(
+              value,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                fontFamily: appFontFamily,
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                height: 1.2,
+                color: color,
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: StatCard(
-                      key: const Key('boxesOwed'),
-                      background: gradeTints[3],
-                      value: '${summary.totalOwedToFactories}',
-                      label: S.owedToFactories,
-                      color: AppColors.negative,
-                    ),
-                  ),
-                  Expanded(
-                    child: StatCard(
-                      key: const Key('boxesFull'),
-                      background: gradeTints[0],
-                      value: '${summary.totalFullInAgency}',
-                      label: S.fullInAgency,
-                    ),
-                  ),
-                ],
+            ),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: appFontFamily,
+                fontSize: 13,
+                height: 1.3,
+                color: AppColors.ink,
               ),
-              if (agency != null) ...[
-                const SizedBox(height: 8),
-                AgencyBoxRows(balance: agency),
-              ],
-              if (_showFactories) ...[
-                const Divider(height: 24),
-                if (owners.isEmpty)
-                  const Text(S.noFactoryBoxes)
-                else
-                  for (final o in owners)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: FactoryBoxRows(
-                        name: names[o] ?? '',
-                        balance: summary.boxes[o]!,
-                      ),
-                    ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+    return _Section(
+      title: S.boxesTitle,
+      onTap: () => setState(() => _showFactories = !_showFactories),
+      trailing: Icon(
+        _showFactories ? Icons.expand_less : Icons.expand_more,
+        color: AppColors.muted,
+      ),
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                figure(
+                  const Key('boxesWithFarmers'),
+                  '${summary.totalWithFarmers}',
+                  S.withFarmers,
+                  gradeTints[1],
+                ),
+                figure(
+                  const Key('boxesEmpty'),
+                  '${summary.totalEmptyInAgency}',
+                  S.emptyInAgency,
+                  gradeTints[2],
+                ),
+                figure(
+                  const Key('boxesFull'),
+                  '${summary.totalFullInAgency}',
+                  S.fullInAgency,
+                  gradeTints[0],
+                ),
+                figure(
+                  const Key('boxesOwed'),
+                  '${summary.totalOwedToFactories}',
+                  S.owedToFactories,
+                  gradeTints[3],
+                  color: AppColors.negative,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (agency != null) ...[
+          const SizedBox(height: 8),
+          AgencyBoxRows(balance: agency),
+        ],
+        if (_showFactories) ...[
+          const SizedBox(height: 12),
+          if (owners.isEmpty)
+            const Text(S.noFactoryBoxes)
+          else
+            for (final o in owners)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: FactoryBoxRows(
+                  name: names[o] ?? '',
+                  balance: summary.boxes[o]!,
+                ),
+              ),
+        ],
+      ],
     );
   }
 
@@ -245,8 +268,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final grades = flow.keys.toList()
       ..sort((a, b) => rank(a).compareTo(rank(b)));
     final unlined = unlinedShipmentGrams(upTo);
-    final head = Theme.of(context).textTheme.labelMedium
-        ?.copyWith(color: AppColors.muted);
     const priceHead = TextStyle(fontSize: 12, color: AppColors.muted);
     const priceText = TextStyle(fontSize: 14, color: Colors.black87);
     const priceLabel = TextStyle(
@@ -311,114 +332,159 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
+    final maxLeft = grades.fold<int>(
+      0,
+      (m, g) => flow[g]!.leftGrams > m ? flow[g]!.leftGrams : m,
+    );
+    const small = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 13,
+      color: AppColors.ink,
+    );
+    Widget flowFigure(String label, int grams) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$label ', style: small),
+        Text(
+          formatKgNumber(grams),
+          textDirection: TextDirection.ltr,
+          style: small.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+    Widget gradeRow(String g) {
+      final f = flow[g]!;
+      final left = f.leftGrams;
+      return Container(
+        key: ValueKey('variety:$g'),
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: gradeTint(g, order),
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _CardTitle(S.datesCardTitle),
-            const SizedBox(height: 8),
-            KeyedSubtree(
-              key: const Key('datesIn'),
-              child: LabelValueRow(
-                label: S.datesIn,
-                value: formatKg(summary.datesInGrams),
-              ),
-            ),
-            KeyedSubtree(
-              key: const Key('datesOut'),
-              child: LabelValueRow(
-                label: S.datesOut,
-                value: formatKg(summary.datesOutGrams),
-              ),
-            ),
-            if (grades.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                S.datesByVariety,
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: AppColors.primary),
-              ),
-              const SizedBox(height: 4),
-              Column(
-                key: const Key('varietyTable'),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      children: [
-                        cell(S.varietyCol, style: head, flex: 3, start: true),
-                        cell(S.datesIn, style: head),
-                        cell(S.datesOut, style: head),
-                        cell(S.datesLeftCol, style: head),
-                      ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Text(
+                    g,
+                    style: const TextStyle(
+                      fontFamily: appFontFamily,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  for (final g in grades)
-                    Container(
-                      key: ValueKey('variety:$g'),
-                      margin: const EdgeInsets.only(top: 6),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: gradeTint(g, order),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              cell(
-                                g,
-                                flex: 3,
-                                start: true,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              cell(
-                                formatKgNumber(flow[g]!.inGrams),
-                                number: true,
-                              ),
-                              cell(
-                                formatKgNumber(flow[g]!.outGrams),
-                                number: true,
-                              ),
-                              cell(
-                                formatKgNumber(flow[g]!.leftGrams),
-                                number: true,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if ((prices[g]?.buy.isNotEmpty ?? false) ||
-                              (prices[g]?.sell.isNotEmpty ?? false))
-                            priceTable(prices[g]!),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ],
-            // Trucks without variety lines are not in the table; say by how
-            // much its "out" and "left" are off instead of guessing.
-            if (unlined != 0)
-              KeyedSubtree(
-                key: const Key('unlinedTrucks'),
-                child: LabelValueRow(
-                  label: S.unlinedTrucks,
-                  value: formatKg(unlined),
-                  valueColor: AppColors.muted,
+                ),
+                Text('${S.datesLeftCol} ', style: small),
+                Text(
+                  formatKgNumber(left),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontFamily: appFontFamily,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                    color: left < 0 ? AppColors.negative : AppColors.ink,
+                  ),
+                ),
+                const Text(' كغ', style: small),
+              ],
+            ),
+            const SizedBox(height: 6),
+            // How much of the stock this grade is.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Container(
+                height: 8,
+                color: Colors.white.withValues(alpha: 0.7),
+                alignment: AlignmentDirectional.centerStart,
+                child: FractionallySizedBox(
+                  widthFactor: maxLeft <= 0 || left <= 0 ? 0 : left / maxLeft,
+                  child: Container(color: AppColors.date),
                 ),
               ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 18,
+              children: [
+                flowFigure(S.datesIn, f.inGrams),
+                flowFigure(S.datesOut, f.outGrams),
+              ],
+            ),
+            if ((prices[g]?.buy.isNotEmpty ?? false) ||
+                (prices[g]?.sell.isNotEmpty ?? false))
+              priceTable(prices[g]!),
           ],
         ),
+      );
+    }
+
+    Widget total(Key key, String label, int grams) => Expanded(
+      child: Column(
+        key: key,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: small.copyWith(color: AppColors.muted)),
+          Text(
+            formatKg(grams),
+            style: const TextStyle(
+              fontFamily: appFontFamily,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            S.datesHeroTitle,
+            style: TextStyle(
+              fontFamily: appFontFamily,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              total(const Key('datesIn'), S.datesIn, summary.datesInGrams),
+              total(const Key('datesOut'), S.datesOut, summary.datesOutGrams),
+            ],
+          ),
+          if (grades.isNotEmpty)
+            Column(
+              key: const Key('varietyTable'),
+              children: [for (final g in grades) gradeRow(g)],
+            ),
+          // Trucks without variety lines are not in the table; say by how
+          // much its "out" and "left" are off instead of guessing.
+          if (unlined != 0)
+            KeyedSubtree(
+              key: const Key('unlinedTrucks'),
+              child: LabelValueRow(
+                label: S.unlinedTrucks,
+                value: formatKg(unlined),
+                valueColor: AppColors.muted,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -500,19 +566,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   );
 }
 
-class _CardTitle extends StatelessWidget {
-  const _CardTitle(this.text);
+/// A home section: a title on the page background, no card around it, so
+/// only the dates stand out as a surface.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.children,
+    this.onTap,
+    this.trailing,
+  });
 
-  final String text;
+  final String title;
+  final List<Widget> children;
+  final VoidCallback? onTap;
+  final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: const TextStyle(
-      fontFamily: appFontFamily,
-      fontSize: 18,
-      fontWeight: FontWeight.w700,
-      color: AppColors.primary,
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontFamily: appFontFamily,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...children,
+        ],
+      ),
     ),
   );
 }
@@ -609,103 +705,89 @@ class OwnerSections extends ConsumerWidget {
 
     return Column(
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _CardTitle(S.moneySection),
-                const SizedBox(height: 8),
-                KeyedSubtree(
-                  key: const Key('moneyReceived'),
-                  child: LabelValueRow(
-                    label: S.received,
-                    value: formatMoney(summary.receivedMillimes),
-                    valueColor: AppColors.positive,
-                  ),
-                ),
-                KeyedSubtree(
-                  key: const Key('moneyOwedToMe'),
-                  child: LabelValueRow(
-                    label: S.factoriesOweMe,
-                    value: formatMoney(summary.owedToMeMillimes),
-                    valueColor: AppColors.positive,
-                  ),
-                ),
-                KeyedSubtree(
-                  key: const Key('moneyPaidOut'),
-                  child: LabelValueRow(
-                    label: S.paidOut,
-                    value: formatMoney(summary.paidOutMillimes),
-                  ),
-                ),
-                KeyedSubtree(
-                  key: const Key('moneyIOwe'),
-                  child: LabelValueRow(
-                    label: S.iOweFarmers,
-                    value: formatMoney(summary.iOweMillimes),
-                    valueColor: AppColors.negative,
-                  ),
-                ),
-                InkWell(
-                  key: const Key('moneyExpenses'),
-                  onTap: () => context.push('/money/expenses'),
-                  child: LabelValueRow(
-                    label: S.expensesTitle,
-                    value: formatMoney(summary.expensesMillimes),
-                  ),
-                ),
-                KeyedSubtree(
-                  key: const Key('moneyProfit'),
-                  child: LabelValueRow(
-                    label: S.approxProfit,
-                    value: _signedMoney(summary.profitMillimes),
-                    valueColor: _signColor(summary.profitMillimes),
-                  ),
-                ),
-                // The profit is only approximate until these are priced.
-                if (unpriced > 0 || noSale > 0)
-                  InkWell(
-                    onTap: () => context.push('/pending'),
-                    child: Wrap(
-                      spacing: 12,
-                      children: [
-                        if (unpriced > 0)
-                          Text(S.unpricedDeliveries(unpriced), style: note),
-                        if (noSale > 0)
-                          Text(S.trucksWithoutSale(noSale), style: note),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        if (overdue.isNotEmpty || pendingDeliveries > 0 || pendingTrucks > 0)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _CardTitle(S.alertsTitle),
-                  const SizedBox(height: 8),
-                  if (overdue.isNotEmpty)
-                    _AlertLine(S.overdueFarmers(overdue.length, overdueDays)),
-                  if (pendingDeliveries > 0)
-                    _AlertLine(
-                      S.pendingDeliveriesAlert(pendingDeliveries),
-                      onTap: () => context.push('/pending'),
-                    ),
-                  if (pendingTrucks > 0)
-                    _AlertLine(
-                      S.pendingTrucksAlert(pendingTrucks),
-                      onTap: () => context.push('/pending'),
-                    ),
-                ],
+        _Section(
+          title: S.moneySection,
+          children: [
+            KeyedSubtree(
+              key: const Key('moneyReceived'),
+              child: LabelValueRow(
+                label: S.received,
+                value: formatMoney(summary.receivedMillimes),
+                valueColor: AppColors.positive,
               ),
             ),
+            KeyedSubtree(
+              key: const Key('moneyOwedToMe'),
+              child: LabelValueRow(
+                label: S.factoriesOweMe,
+                value: formatMoney(summary.owedToMeMillimes),
+                valueColor: AppColors.positive,
+              ),
+            ),
+            KeyedSubtree(
+              key: const Key('moneyPaidOut'),
+              child: LabelValueRow(
+                label: S.paidOut,
+                value: formatMoney(summary.paidOutMillimes),
+              ),
+            ),
+            KeyedSubtree(
+              key: const Key('moneyIOwe'),
+              child: LabelValueRow(
+                label: S.iOweFarmers,
+                value: formatMoney(summary.iOweMillimes),
+                valueColor: AppColors.negative,
+              ),
+            ),
+            InkWell(
+              key: const Key('moneyExpenses'),
+              onTap: () => context.push('/money/expenses'),
+              child: LabelValueRow(
+                label: S.expensesTitle,
+                value: formatMoney(summary.expensesMillimes),
+              ),
+            ),
+            KeyedSubtree(
+              key: const Key('moneyProfit'),
+              child: LabelValueRow(
+                label: S.approxProfit,
+                value: _signedMoney(summary.profitMillimes),
+                valueColor: _signColor(summary.profitMillimes),
+              ),
+            ),
+            // The profit is only approximate until these are priced.
+            if (unpriced > 0 || noSale > 0)
+              InkWell(
+                onTap: () => context.push('/pending'),
+                child: Wrap(
+                  spacing: 12,
+                  children: [
+                    if (unpriced > 0)
+                      Text(S.unpricedDeliveries(unpriced), style: note),
+                    if (noSale > 0)
+                      Text(S.trucksWithoutSale(noSale), style: note),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        if (overdue.isNotEmpty || pendingDeliveries > 0 || pendingTrucks > 0)
+          _Section(
+            title: S.alertsTitle,
+            children: [
+              if (overdue.isNotEmpty)
+                _AlertLine(S.overdueFarmers(overdue.length, overdueDays)),
+              if (pendingDeliveries > 0)
+                _AlertLine(
+                  S.pendingDeliveriesAlert(pendingDeliveries),
+                  onTap: () => context.push('/pending'),
+                ),
+              if (pendingTrucks > 0)
+                _AlertLine(
+                  S.pendingTrucksAlert(pendingTrucks),
+                  onTap: () => context.push('/pending'),
+                ),
+            ],
           ),
       ],
     );
