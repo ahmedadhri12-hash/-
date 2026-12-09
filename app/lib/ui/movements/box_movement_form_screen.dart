@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../domain/box_balances.dart';
 import '../../domain/models.dart';
 import '../../strings.dart';
 import '../widgets/number_field.dart';
@@ -157,6 +158,13 @@ class _BoxMovementFormScreenState extends ConsumerState<BoxMovementFormScreen> {
     final farmers = [...farmersA.requireValue]
       ..sort((a, b) => a.number.compareTo(b.number));
     final factories = [
+      // The agency's own boxes go to and come back from farmers only.
+      if (_needsFarmer)
+        const Buyer(
+          id: agencyBoxOwner,
+          type: BuyerType.factory,
+          name: S.agencyBoxes,
+        ),
       for (final b in buyersA.requireValue)
         if (b.type == BuyerType.factory) b,
     ];

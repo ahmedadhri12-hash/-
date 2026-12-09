@@ -211,6 +211,11 @@ void main() {
     await tester.pumpAndSettle();
     expect((await settings())['agencyName'], 'وكالة النخلة');
 
+    await tester.enterText(find.byKey(const Key('ownBoxes')), '250');
+    await tester.tap(find.byKey(const Key('saveOwnBoxes')));
+    await tester.pumpAndSettle();
+    expect((await settings())['ownBoxes'], 250);
+
     // Overdue days must be an integer >= 1.
     await tester.enterText(find.byKey(const Key('overdueDays')), '0');
     await tester.tap(find.byKey(const Key('saveOverdueDays')));

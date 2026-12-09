@@ -82,8 +82,55 @@ class FactoryBoxRows extends StatelessWidget {
   );
 }
 
+/// The agency's own boxes, or null when it has none and never lent any.
+AgencyBoxBalance? agencyBoxesOf(WidgetRef ref, Iterable<Movement> movements) {
+  final own = ref.watch(sessionProvider).settings?.ownBoxes ?? 0;
+  final b = agencyBoxBalance(movements, ownBoxes: own);
+  return own == 0 && b.withFarmers == 0 && b.lost == 0 ? null : b;
+}
+
+/// The agency's own boxes (counts only), on a light tint.
+class AgencyBoxRows extends StatelessWidget {
+  const AgencyBoxRows({super.key, required this.balance});
+
+  final AgencyBoxBalance balance;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('agencyBoxes'),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: gradeTints[5],
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          S.agencyBoxes,
+          style: TextStyle(
+            fontFamily: appFontFamily,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        LabelValueRow(label: S.agencyBoxesTotal, value: '${balance.total}'),
+        LabelValueRow(label: S.withFarmers, value: '${balance.withFarmers}'),
+        LabelValueRow(label: S.agencyBoxesIn, value: '${balance.inAgency}'),
+        if (balance.lost != 0)
+          LabelValueRow(
+            label: S.agencyBoxesLost,
+            value: '${balance.lost}',
+            valueColor: AppColors.negative,
+          ),
+      ],
+    ),
+  );
+}
+
 /// Factory name by buyer id; unknown owners read as an empty name.
 Map<String, String> buyerNames(List<Buyer> buyers) => {
+  agencyBoxOwner: S.agencyBoxes,
   for (final b in buyers) b.id: b.name,
 };
 
@@ -102,6 +149,7 @@ class BoxesScreen extends ConsumerWidget {
         : boxBalancesByFactory(movements, personBuyerIds: personIds);
     final owners = balances.keys.toList()
       ..sort((a, b) => (names[a] ?? '').compareTo(names[b] ?? ''));
+    final agency = agencyBoxesOf(ref, movements);
     return Scaffold(
       appBar: AppBar(title: const Text(S.boxesTitle)),
       floatingActionButton: FloatingActionButton.extended(
@@ -112,11 +160,18 @@ class BoxesScreen extends ConsumerWidget {
       ),
       body: personIds == null
           ? const Center(child: CircularProgressIndicator())
-          : owners.isEmpty
+          : owners.isEmpty && agency == null
           ? const Center(child: Text(S.noFactoryBoxes))
           : ListView(
               padding: const EdgeInsets.only(bottom: 88),
               children: [
+                if (agency != null)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: AgencyBoxRows(balance: agency),
+                    ),
+                  ),
                 for (final o in owners)
                   Card(
                     child: Padding(

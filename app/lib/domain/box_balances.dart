@@ -9,6 +9,55 @@ class FactoryBoxBalance {
   int lost = 0;
 }
 
+/// Box owner id of the agency's own boxes (stored as the movement's
+/// buyerId on farmer box movements).
+const agencyBoxOwner = '_agency';
+
+/// The agency's own boxes: [total] from the settings, the rest from the
+/// farmer box movements and the agency share of deliveries.
+class AgencyBoxBalance {
+  final int total;
+  final int withFarmers;
+  final int lost;
+  const AgencyBoxBalance({
+    required this.total,
+    required this.withFarmers,
+    required this.lost,
+  });
+  int get inAgency => total - withFarmers - lost;
+}
+
+AgencyBoxBalance agencyBoxBalance(
+  Iterable<Movement> ms, {
+  required int ownBoxes,
+}) {
+  var withFarmers = 0, lost = 0;
+  for (final m in ms) {
+    if (m.isCancelled) continue;
+    if (m.kind == MovementKind.delivery) {
+      withFarmers -= m.ownBoxCount;
+      continue;
+    }
+    if (m.buyerId != agencyBoxOwner) continue;
+    switch (m.kind) {
+      case MovementKind.farmerBoxesOut:
+        withFarmers += m.boxCount;
+      case MovementKind.farmerEmptyReturn:
+        withFarmers -= m.boxCount;
+      case MovementKind.boxesLost:
+        withFarmers -= m.boxCount;
+        lost += m.boxCount;
+      default:
+        break;
+    }
+  }
+  return AgencyBoxBalance(
+    total: ownBoxes,
+    withFarmers: withFarmers,
+    lost: lost,
+  );
+}
+
 class FarmerBoxBalance {
   int taken = 0;
   int returnedFull = 0;
@@ -17,7 +66,8 @@ class FarmerBoxBalance {
   int get stillHeld => taken - returnedFull - returnedEmpty - lost;
 }
 
-/// Balances keyed by box owner (the factory's buyerId). Zero-count movements
+/// Balances keyed by box owner (the factory's buyerId); the agency's own
+/// boxes are left out (see [agencyBoxBalance]). Zero-count movements
 /// are skipped so they never create an entry. A sale to a person (buyerId in
 /// [personBuyerIds]) is skipped too: the person brings his own boxes, so its
 /// box count and tare only serve the net and move no balance.
@@ -29,6 +79,7 @@ Map<String, FactoryBoxBalance> boxBalancesByFactory(
   for (final m in ms) {
     final owner = m.buyerId;
     if (m.isCancelled || owner == null || m.boxCount == 0) continue;
+    if (owner == agencyBoxOwner) continue;
     if (m.kind == MovementKind.shipment && personBuyerIds.contains(owner)) {
       continue;
     }
@@ -48,7 +99,11 @@ Map<String, FactoryBoxBalance> boxBalancesByFactory(
         b.emptyInAgency += n;
         b.withFarmers -= n;
       case MovementKind.delivery:
-        b.withFarmers -= n;
+        // Dates that came in agency boxes are moved into this factory's
+        // empties: the agency boxes stay at the agency.
+        final own = m.ownBoxCount.clamp(0, n);
+        b.withFarmers -= n - own;
+        b.emptyInAgency -= own;
         b.fullInAgency += n;
       case MovementKind.shipment:
         b.owedToFactory -= n;

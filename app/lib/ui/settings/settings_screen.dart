@@ -358,6 +358,16 @@ class _AgencySection extends ConsumerWidget {
                   (int.tryParse(v) ?? 0) >= 1 ? null : S.overdueDaysInvalid,
               onSave: (v) => repo!.setOverdueDays(int.parse(v)),
             ),
+            _SaveRow(
+              fieldKey: const Key('ownBoxes'),
+              saveKey: const Key('saveOwnBoxes'),
+              label: S.ownBoxesLabel,
+              initial: '${settings.ownBoxes}',
+              numeric: true,
+              validate: (v) =>
+                  (int.tryParse(v.trim()) ?? -1) >= 0 ? null : S.numberBad,
+              onSave: (v) => repo!.setOwnBoxes(int.parse(v.trim())),
+            ),
           ],
         ),
       ),

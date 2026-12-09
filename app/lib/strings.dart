@@ -218,6 +218,13 @@ class S {
   static const datesByVariety = 'حسب الصنف (كغ)';
   static const varietyCol = 'الصنف';
   static const datesLeftCol = 'باقي';
+  static const ownBoxesLabel = 'عدد صناديق الوكالة (متاعي)';
+  static const agencyBoxes = 'صناديق الوكالة';
+  static const agencyBoxesTotal = 'المجموع';
+  static const agencyBoxesIn = 'في الوكالة';
+  static const agencyBoxesLost = 'ضايعين';
+  static const ownBoxCountField = 'منهم صناديق الوكالة';
+  static const ownBoxesTooMany = 'أكثر من عدد الصناديق';
   static const boughtAt = 'شريت';
   static const soldAt = 'بعت';
   static String priceAtKg(String price, String kg) => '$price/كغ × $kg';

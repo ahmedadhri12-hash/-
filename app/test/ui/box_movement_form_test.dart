@@ -1,3 +1,4 @@
+import 'package:date_agency/domain/box_balances.dart';
 import 'package:date_agency/domain/models.dart';
 import 'package:date_agency/strings.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -59,6 +60,38 @@ void main() {
     expect(m['boxCount'], 50);
     expect(m['buyerId'], factory);
     expect(m['createdBy'], 'worker1');
+  });
+
+  testWidgets('boxes to a farmer can be the agency\'s own', (tester) async {
+    final (db, farmer, _) = await _seeded();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/boxes/new?kind=farmerBoxesOut',
+    );
+    await _pick(tester, 'farmerPicker', S.farmerPick(17, 'محمد بن علي'));
+    await _pick(tester, 'factoryPicker', S.agencyBoxes);
+    await _type(tester, 'boxes', '40');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final m = (await db.collection('movements').get()).docs.single;
+    expect(m['buyerId'], agencyBoxOwner);
+    expect(m['farmerId'], farmer);
+    expect(m['boxCount'], 40);
+  });
+
+  testWidgets('factory boxes in offers no agency boxes', (tester) async {
+    final (db, _, _) = await _seeded();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/boxes/new?kind=factoryBoxesIn',
+    );
+    await tester.tap(find.byKey(const Key('factoryPicker')));
+    await tester.pumpAndSettle();
+    expect(find.text(S.agencyBoxes), findsNothing);
   });
 
   testWidgets('saving without a box owner is blocked', (tester) async {

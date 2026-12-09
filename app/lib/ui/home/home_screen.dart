@@ -126,7 +126,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             )
           else
-            _boxesCard(summary, names),
+            _boxesCard(summary, names, upTo),
           _datesCard(summary, upTo, range, isOwner),
           if (isOwner) OwnerSections(range: range, movements: movements),
           _buttons(context, isOwner),
@@ -135,9 +135,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _boxesCard(Summary summary, Map<String, String> names) {
+  Widget _boxesCard(
+    Summary summary,
+    Map<String, String> names,
+    List<Movement> upTo,
+  ) {
     final owners = summary.boxes.keys.toList()
       ..sort((a, b) => (names[a] ?? '').compareTo(names[b] ?? ''));
+    final agency = agencyBoxesOf(ref, upTo);
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -191,6 +196,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ],
               ),
+              if (agency != null) ...[
+                const SizedBox(height: 8),
+                AgencyBoxRows(balance: agency),
+              ],
               if (_showFactories) ...[
                 const Divider(height: 24),
                 if (owners.isEmpty)

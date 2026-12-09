@@ -279,6 +279,24 @@ void main() {
     expect(find.textContaining('${S.boughtAt}:'), findsNothing);
   });
 
+  testWidgets('agency boxes card: only once the agency has boxes', (
+    tester,
+  ) async {
+    final db = await _scenario();
+    await pumpAt(tester, db, uid: 'worker1', location: '/');
+    expect(find.byKey(const Key('agencyBoxes')), findsNothing);
+    await db.doc('settings/app').update({'ownBoxes': 120});
+    await pumpAt(tester, db, uid: 'worker1', location: '/');
+    expect(find.byKey(const Key('agencyBoxes')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('agencyBoxes')),
+        matching: find.text('120'),
+      ),
+      findsNWidgets(2), // total and in the agency
+    );
+  });
+
   testWidgets('the title is the agency name the owner set', (tester) async {
     final db = await _scenario();
     await db.doc('settings/app').update({'agencyName': 'وكالة النخلة'});

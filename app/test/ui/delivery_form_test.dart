@@ -121,6 +121,30 @@ void main() {
     },
   );
 
+  testWidgets('agency boxes: hidden with none, saved, capped at the count', (
+    tester,
+  ) async {
+    final (db, _) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    expect(find.byKey(const Key('ownBoxes')), findsNothing);
+
+    await db.doc('settings/app').update({'ownBoxes': 200});
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    await _fillDelivery(tester);
+    await _type(tester, 'ownBoxes', '11');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.text(S.ownBoxesTooMany), findsOneWidget);
+    expect((await db.collection('movements').get()).docs, isEmpty);
+
+    await _type(tester, 'ownBoxes', '4');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final m = (await db.collection('movements').get()).docs.single;
+    expect(m['boxCount'], 10);
+    expect(m['ownBoxCount'], 4);
+  });
+
   testWidgets('owner save writes the price; next delivery prefills it', (
     tester,
   ) async {

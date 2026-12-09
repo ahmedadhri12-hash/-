@@ -4,7 +4,7 @@ import 'package:date_agency/domain/models.dart';
 
 int _n = 0;
 Movement mv(MovementKind kind, int boxes,
-    {String? farmer, String? buyer, String status = 'active'}) {
+    {String? farmer, String? buyer, String status = 'active', int own = 0}) {
   _n++;
   return Movement(
     id: 'm$_n',
@@ -14,6 +14,7 @@ Movement mv(MovementKind kind, int boxes,
     farmerId: farmer,
     buyerId: buyer,
     boxCount: boxes,
+    ownBoxCount: own,
     status: status,
     createdBy: 'u1',
   );
@@ -93,5 +94,44 @@ void main() {
     ];
     expect(farmerBoxBalance('A', ms).stillHeld, 20);
     expect(farmerBoxBalance('B', ms).stillHeld, 30);
+  });
+
+  group('agency boxes', () {
+    final ms = [
+      mv(MovementKind.factoryBoxesIn, 100, buyer: 'F'),
+      mv(MovementKind.farmerBoxesOut, 30, farmer: 'A', buyer: 'F'),
+      mv(MovementKind.farmerBoxesOut, 40, farmer: 'A', buyer: agencyBoxOwner),
+      // 25 boxes come back full: 10 of them are the agency's.
+      mv(MovementKind.delivery, 25, farmer: 'A', buyer: 'F', own: 10),
+      mv(MovementKind.farmerEmptyReturn, 5, farmer: 'A', buyer: agencyBoxOwner),
+      mv(MovementKind.boxesLost, 2, farmer: 'A', buyer: agencyBoxOwner),
+      mv(MovementKind.farmerBoxesOut, 9, farmer: 'A', buyer: agencyBoxOwner,
+          status: 'cancelled'),
+    ];
+
+    test('the agency count: with farmers, lost, in the agency', () {
+      final a = agencyBoxBalance(ms, ownBoxes: 200);
+      expect(a.total, 200);
+      expect(a.withFarmers, 40 - 10 - 5 - 2);
+      expect(a.lost, 2);
+      expect(a.inAgency, 200 - 23 - 2);
+    });
+
+    test('factory boxes: the dates in agency boxes are moved into empties',
+        () {
+      final r = boxBalancesByFactory(ms, personBuyerIds: const {});
+      expect(r.keys, ['F']);
+      final f = r['F']!;
+      expect(f.owedToFactory, 100);
+      expect(f.withFarmers, 30 - 15);
+      expect(f.fullInAgency, 25);
+      expect(f.emptyInAgency, 100 - 30 - 10);
+    });
+
+    test('the farmer holds all his boxes, whoever owns them', () {
+      final b = farmerBoxBalance('A', ms);
+      expect(b.taken, 70);
+      expect(b.stillHeld, 70 - 25 - 5 - 2);
+    });
   });
 }

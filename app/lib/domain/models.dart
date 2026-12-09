@@ -144,6 +144,10 @@ class Movement {
   /// Buyer; also the box owner.
   final String? buyerId;
   final int boxCount;
+
+  /// Delivery only: how many of [boxCount] are the agency's own boxes (the
+  /// rest belong to the factory [buyerId]).
+  final int ownBoxCount;
   final int? tareGrams;
   final int? grossGrams;
   final String? variety;
@@ -168,6 +172,7 @@ class Movement {
     this.farmerId,
     this.buyerId,
     required this.boxCount,
+    this.ownBoxCount = 0,
     this.tareGrams,
     this.grossGrams,
     this.variety,
@@ -202,6 +207,7 @@ class Movement {
         farmerId: m['farmerId'] as String?,
         buyerId: m['buyerId'] as String?,
         boxCount: m['boxCount'] as int,
+        ownBoxCount: (m['ownBoxCount'] as int?) ?? 0,
         tareGrams: m['tareGrams'] as int?,
         grossGrams: m['grossGrams'] as int?,
         variety: m['variety'] as String?,
@@ -226,6 +232,7 @@ class Movement {
         'farmerId': farmerId,
         'buyerId': buyerId,
         'boxCount': boxCount,
+        'ownBoxCount': ownBoxCount,
         'tareGrams': tareGrams,
         'grossGrams': grossGrams,
         'variety': variety,
@@ -247,6 +254,7 @@ class Movement {
       other.farmerId == farmerId &&
       other.buyerId == buyerId &&
       other.boxCount == boxCount &&
+      other.ownBoxCount == ownBoxCount &&
       other.tareGrams == tareGrams &&
       other.grossGrams == grossGrams &&
       other.variety == variety &&
@@ -259,7 +267,7 @@ class Movement {
 
   @override
   int get hashCode => Object.hash(id, kind, date, seasonId, farmerId, buyerId, boxCount,
-      tareGrams, grossGrams, variety, truck, Object.hashAll(varietyLines ?? const []),
+      ownBoxCount, tareGrams, grossGrams, variety, truck, Object.hashAll(varietyLines ?? const []),
       note, status, createdBy, version);
 }
 
@@ -609,6 +617,9 @@ class AppSettings {
   /// Printed on receipts; empty = the app's default name.
   final String agencyName;
 
+  /// How many boxes the agency owns itself (not owed to any factory).
+  final int ownBoxes;
+
   /// Varieties / expense categories the owner hid from the pickers. They stay
   /// in the lists above (old records keep showing their names).
   final List<String> hiddenVarieties;
@@ -625,6 +636,7 @@ class AppSettings {
     this.overdueDays = 10,
     this.activeSeasonId = '',
     this.agencyName = '',
+    this.ownBoxes = 0,
     this.hiddenVarieties = const [],
     this.hiddenExpenseCategories = const [],
     this.pendingWorkers = const {},
@@ -669,6 +681,7 @@ class AppSettings {
     overdueDays: (m['overdueDays'] as int?) ?? 10,
     activeSeasonId: (m['activeSeasonId'] as String?) ?? '',
     agencyName: (m['agencyName'] as String?) ?? '',
+    ownBoxes: (m['ownBoxes'] as int?) ?? 0,
     hiddenVarieties:
         (m['hiddenVarieties'] as List?)?.cast<String>() ?? const [],
     hiddenExpenseCategories:
@@ -686,6 +699,7 @@ class AppSettings {
     'overdueDays': overdueDays,
     'activeSeasonId': activeSeasonId,
     'agencyName': agencyName,
+    'ownBoxes': ownBoxes,
     'hiddenVarieties': hiddenVarieties,
     'hiddenExpenseCategories': hiddenExpenseCategories,
     'pendingWorkers': pendingWorkers,

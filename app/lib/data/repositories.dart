@@ -812,6 +812,11 @@ class AgencyRepository {
     return _amendSettings((_) => {'overdueDays': days});
   }
 
+  Future<void> setOwnBoxes(int count) {
+    if (count < 0) throw ArgumentError.value(count, 'count', 'must be >= 0');
+    return _amendSettings((_) => {'ownBoxes': count});
+  }
+
   Future<void> setAgencyName(String name) =>
       _amendSettings((_) => {'agencyName': name.trim()});
 

@@ -27,6 +27,7 @@ class DeliveryFormScreen extends ConsumerStatefulWidget {
 
 class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   final _boxes = TextEditingController();
+  final _ownBoxes = TextEditingController();
   final _tare = TextEditingController();
   final _gross = TextEditingController();
   final _price = TextEditingController();
@@ -43,6 +44,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   @override
   void dispose() {
     _boxes.dispose();
+    _ownBoxes.dispose();
     _tare.dispose();
     _gross.dispose();
     _price.dispose();
@@ -52,6 +54,13 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   void _rebuild([_]) => setState(() {});
 
   int? get _boxCount => parseCount(_boxes.text);
+
+  /// Empty = none of the boxes are the agency's.
+  int? get _ownBoxCount =>
+      _ownBoxes.text.trim().isEmpty ? 0 : parseCount(_ownBoxes.text);
+  bool get _ownBoxesOk =>
+      _ownBoxCount != null &&
+      (_boxCount == null || _ownBoxCount! <= _boxCount!);
   int? get _tareGrams {
     final g = parseKgToGrams(_tare.text);
     return g == null || g <= 0 ? null : g;
@@ -117,6 +126,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
       _factoryId = existing.buyerId;
       _variety = existing.variety;
       _boxes.text = '${existing.boxCount}';
+      if (existing.ownBoxCount > 0) _ownBoxes.text = '${existing.ownBoxCount}';
       if (existing.tareGrams != null) {
         _tare.text = kgText(existing.tareGrams!);
       }
@@ -152,6 +162,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
       _factoryId != null &&
       _variety != null &&
       _boxCount != null &&
+      _ownBoxesOk &&
       _tareGrams != null &&
       _grossGrams != null &&
       !_negative &&
@@ -174,6 +185,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
         farmerId: _farmerId,
         buyerId: _factoryId,
         boxCount: boxes,
+        ownBoxCount: _ownBoxCount!,
         tareGrams: tare,
         grossGrams: gross,
         variety: _variety,
@@ -327,6 +339,22 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               onChanged: _rebuild,
               errorText: _numErr(_boxes.text, _boxCount),
             ),
+            if ((ref.watch(sessionProvider).settings?.ownBoxes ?? 0) > 0 ||
+                _ownBoxes.text.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              NumberField(
+                key: const Key('ownBoxes'),
+                controller: _ownBoxes,
+                label: S.ownBoxCountField,
+                decimal: false,
+                onChanged: _rebuild,
+                errorText: !_showErrors || _ownBoxesOk
+                    ? null
+                    : _ownBoxCount == null
+                    ? S.numberBad
+                    : S.ownBoxesTooMany,
+              ),
+            ],
             const SizedBox(height: 12),
             NumberField(
               key: const Key('tare'),
