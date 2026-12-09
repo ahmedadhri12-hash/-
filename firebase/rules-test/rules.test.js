@@ -806,3 +806,87 @@ describe('users', () => {
     await assertFails(deleteDoc(doc(as(OWNER), `users/${W1}`)));
   });
 });
+
+describe('staff, attendance, day rates and advances', () => {
+  const CHIEF = 'chief1';
+  beforeEach(async () => {
+    await seed(`users/${CHIEF}`, {
+      username: CHIEF,
+      displayName: CHIEF,
+      role: 'chief',
+      active: true,
+    });
+  });
+
+  test('owner adds staff; worker and chief cannot; all staff read it', async () => {
+    await assertSucceeds(
+      createVersioned(as(OWNER), 'staff', 's1', { name: 'علي', phone: '' }, OWNER),
+    );
+    await assertFails(
+      createVersioned(as(W1), 'staff', 's2', { name: 'x', phone: '' }, W1),
+    );
+    await assertFails(
+      createVersioned(as(CHIEF), 'staff', 's3', { name: 'x', phone: '' }, CHIEF),
+    );
+    await assertSucceeds(getDocs(collection(as(W1), 'staff')));
+    await assertSucceeds(getDocs(collection(as(CHIEF), 'staff')));
+  });
+
+  test('chief marks in and out the same day; plain worker cannot', async () => {
+    const fields = { staffId: 's1', inAt: Timestamp.now() };
+    await assertSucceeds(
+      createVersioned(as(CHIEF), 'attendance', 'a1', fields, CHIEF),
+    );
+    await assertSucceeds(
+      amend(
+        as(CHIEF),
+        'attendance',
+        'a1',
+        { ...fields, createdBy: CHIEF, seasonId: 's1', status: 'active', version: 1 },
+        { outAt: Timestamp.now() },
+        CHIEF,
+      ),
+    );
+    await assertFails(
+      createVersioned(as(W1), 'attendance', 'a2', fields, W1),
+    );
+    await assertFails(getDocs(collection(as(W1), 'attendance')));
+    await assertSucceeds(getDocs(collection(as(CHIEF), 'attendance')));
+  });
+
+  test('chief cannot fix a shift from yesterday; owner can', async () => {
+    const stored = {
+      staffId: 's1',
+      inAt: yesterday(),
+      createdBy: CHIEF,
+      createdAt: yesterday(),
+      seasonId: 's1',
+      status: 'active',
+      version: 1,
+    };
+    await seed('attendance/a1', stored);
+    await assertFails(
+      amend(as(CHIEF), 'attendance', 'a1', stored, { outAt: Timestamp.now() }, CHIEF),
+    );
+    await assertSucceeds(
+      amend(as(OWNER), 'attendance', 'a1', stored, { outAt: Timestamp.now() }, OWNER),
+    );
+  });
+
+  test('a chief counts as a worker for operational data', async () => {
+    await assertSucceeds(
+      createVersioned(as(CHIEF), 'movements', 'm1', MOVEMENT, CHIEF),
+    );
+  });
+
+  test.each(['staffRates', 'advances'])('%s is owner only', async (col) => {
+    await assertSucceeds(
+      createVersioned(as(OWNER), col, 'x1', { amountMillimes: 1, staffId: 's1' }, OWNER),
+    );
+    await assertFails(getDocs(collection(as(CHIEF), col)));
+    await assertFails(getDocs(collection(as(W1), col)));
+    await assertFails(
+      createVersioned(as(CHIEF), col, 'x2', { amountMillimes: 1, staffId: 's1' }, CHIEF),
+    );
+  });
+});

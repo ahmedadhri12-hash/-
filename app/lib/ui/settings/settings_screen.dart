@@ -368,6 +368,18 @@ class _AgencySection extends ConsumerWidget {
                   (int.tryParse(v.trim()) ?? -1) >= 0 ? null : S.numberBad,
               onSave: (v) => repo!.setOwnBoxes(int.parse(v.trim())),
             ),
+            _SaveRow(
+              fieldKey: const Key('dayHours'),
+              saveKey: const Key('saveDayHours'),
+              label: S.dayHoursLabel,
+              initial: '${settings.dayHours}',
+              numeric: true,
+              validate: (v) {
+                final n = int.tryParse(v.trim()) ?? 0;
+                return n >= 1 && n <= 24 ? null : S.dayHoursInvalid;
+              },
+              onSave: (v) => repo!.setDayHours(int.parse(v.trim())),
+            ),
           ],
         ),
       ),
@@ -564,8 +576,23 @@ class WorkersSection extends ConsumerWidget {
             for (final w in workers)
               ListTile(
                 title: Text(w.displayName),
-                subtitle: Text(
-                  w.active ? w.username : '${w.username} · ${S.workerInactive}',
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      w.active
+                          ? w.username
+                          : '${w.username} · ${S.workerInactive}',
+                    ),
+                    if (w.active)
+                      FilterChip(
+                        key: ValueKey('chief:${w.uid}'),
+                        label: const Text(S.chiefRole),
+                        selected: w.role == Role.chief,
+                        onSelected: (on) =>
+                            ref.read(repoProvider)?.setChief(w.uid, on),
+                      ),
+                  ],
                 ),
                 trailing: w.active
                     ? TextButton(

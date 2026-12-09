@@ -17,3 +17,11 @@ String kgText(int grams) =>
 /// Exact dinars text for editing fields: 862000 -> `862`, 1500 -> `1.5`.
 String dinarsText(int millimes) =>
     millimes % 1000 == 0 ? '${millimes ~/ 1000}' : (millimes / 1000).toString();
+
+/// HH:mm.
+String formatTime(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// Worked time as `8س 05د`.
+String formatDuration(int minutes) =>
+    '${minutes ~/ 60}س ${(minutes % 60).toString().padLeft(2, '0')}د';

@@ -40,7 +40,15 @@ service cloud.firestore {
     function isWorker() {
       let p = /databases/$(database)/documents/users/$(request.auth.uid);
       return signedIn() && exists(p)
-        && get(p).data.role == 'worker'
+        && get(p).data.role in ['worker', 'chief']
+        && get(p).data.active == true;
+    }
+
+    // A worker the owner made chief: also marks the staff's attendance.
+    function isChief() {
+      let p = /databases/$(database)/documents/users/$(request.auth.uid);
+      return signedIn() && exists(p)
+        && get(p).data.role == 'chief'
         && get(p).data.active == true;
     }
 
@@ -208,6 +216,45 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // --------------------------------------------------------------- staff
+
+    // Permanent workers (names only, no account): every staff member reads
+    // them; only the owner adds or edits them.
+    match /staff/{id} {
+      allow read: if isStaff();
+      allow create: if isOwner() && validCreate('staff', id);
+      allow update: if isOwner() && validUpdate('staff', id);
+      allow delete: if false;
+    }
+
+    // Shifts: the owner, or the chief on the day he created them.
+    match /attendance/{id} {
+      allow read: if isOwner() || isChief();
+      allow create: if (isOwner() || isChief())
+        && validCreate('attendance', id);
+      allow update: if validUpdate('attendance', id)
+        && (isOwner()
+            || (isChief()
+                && resource.data.createdBy == me()
+                && createdToday()));
+      allow delete: if false;
+    }
+
+    // Day rates and advances are money: owner only.
+    match /staffRates/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validCreate('staffRates', id);
+      allow update: if isOwner() && validUpdate('staffRates', id);
+      allow delete: if false;
+    }
+
+    match /advances/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validCreate('advances', id);
+      allow update: if isOwner() && validUpdate('advances', id);
+      allow delete: if false;
+    }
+
     // ------------------------------------------------------------- history
 
     // Written only together with the versioned doc it snapshots: the doc
@@ -217,7 +264,7 @@ service cloud.firestore {
       let h = request.resource.data;
       let after = getAfter(docPath(h.path)).data;
       return h.path is string
-        && h.path.matches('(settings|seasons|buyers|farmers|movements|movementPrices|payments|expenses|photos)/[^/]+')
+        && h.path.matches('(settings|seasons|buyers|farmers|movements|movementPrices|payments|expenses|photos|staff|staffRates|attendance|advances)/[^/]+')
         && hid == h.path.replace('/', '_') + '_' + string(h.version)
         && h.by == me()
         && h.at == request.time

@@ -15,6 +15,10 @@ class Paths {
   static const photos = 'photos';
   static const photoData = 'photoData';
   static const history = 'history';
+  static const staff = 'staff';
+  static const staffRates = 'staffRates';
+  static const attendance = 'attendance';
+  static const advances = 'advances';
 
   /// History doc id: `${collection}_${docId}_${version}`.
   static String historyId(String collection, String docId, int version) =>

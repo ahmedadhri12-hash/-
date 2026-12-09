@@ -386,11 +386,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               false,
             ),
             (S.homePayment, () => _pickPayment(context), false),
+            (S.homeStaff, () => context.push('/staff'), false),
           ]
         : [
             (S.homeDeliveryShort, () => context.push('/delivery/new'), true),
             (S.homeNewTruck, () => context.push('/truck/new'), true),
             (S.homeBoxes, () => showBoxKindSheet(context), true),
+            if (ref.watch(sessionProvider).isChief)
+              (S.homeAttendance, () => context.push('/attendance'), true),
           ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

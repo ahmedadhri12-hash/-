@@ -32,6 +32,8 @@ import 'ui/photos/photo_strip.dart';
 import 'ui/photos/photo_viewer_screen.dart';
 import 'ui/settings/settings_screen.dart';
 import 'ui/splash_screen.dart';
+import 'ui/staff/attendance_screen.dart';
+import 'ui/staff/staff_screen.dart';
 
 /// Root widget. Takes a [GoRouter] so it is testable without Firebase.
 class DateAgencyApp extends StatelessWidget {
@@ -184,7 +186,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           docId: st.pathParameters['id']!,
         ),
       ),
-      GoRoute(path: '/money/expenses', builder: (_, _) => const ExpensesScreen()),
+      GoRoute(
+        path: '/money/expenses',
+        builder: (_, _) => const ExpensesScreen(),
+      ),
       GoRoute(
         path: '/money/expenses/new',
         builder: (_, st) =>
@@ -263,6 +268,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             PhotoViewerScreen(photoId: st.pathParameters['id']!),
       ),
       GoRoute(path: '/pending', builder: (_, _) => const PendingListsScreen()),
+      GoRoute(path: '/attendance', builder: (_, _) => const AttendanceScreen()),
+      GoRoute(path: '/staff', builder: (_, _) => const StaffScreen()),
       GoRoute(
         path: '/movements/:id/history',
         builder: (_, st) =>

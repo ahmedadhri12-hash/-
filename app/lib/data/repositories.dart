@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/models.dart';
+import '../domain/staff.dart';
 import 'firestore_paths.dart';
 
 class DuplicateFarmerNumber implements Exception {
@@ -50,6 +51,10 @@ const _versioned = {
   Paths.farmers,
   Paths.buyers,
   Paths.photos,
+  Paths.staff,
+  Paths.staffRates,
+  Paths.attendance,
+  Paths.advances,
 };
 
 const _metaKeys = ['createdBy', 'createdAt', 'seasonId', 'status'];
@@ -183,6 +188,21 @@ class AgencyRepository {
       _list(Paths.movements, Movement.fromMap);
   Stream<List<Payment>> payments() => _list(Paths.payments, Payment.fromMap);
   Stream<List<Expense>> expenses() => _list(Paths.expenses, Expense.fromMap);
+  Stream<List<Staff>> staff() => _list(Paths.staff, Staff.fromMap);
+  Stream<List<Attendance>> attendance() =>
+      _list(Paths.attendance, Attendance.fromMap);
+  Stream<List<Advance>> advances() => _list(Paths.advances, Advance.fromMap);
+
+  /// Day rate (millimes) by staff id; owner only.
+  Stream<Map<String, int>> staffRates() => _col(Paths.staffRates)
+      .snapshots()
+      .map(
+        (s) => {
+          for (final d in s.docs)
+            if (d.data()['status'] != 'cancelled')
+              d.id: (d.data()['dayRateMillimes'] as int?) ?? 0,
+        },
+      );
 
   /// Thumbnails of one party's photos (or one truck's), newest first. The
   /// rules let a worker read only their own photos, and a query is allowed
@@ -734,6 +754,81 @@ class AgencyRepository {
     'note': e.note,
     'truckMovementId': e.truckMovementId,
   });
+
+  // ----------------------------------------------------------------- staff
+
+  Future<String> addStaff({required String name, String phone = ''}) async {
+    final ref = _col(Paths.staff).doc();
+    final b = db.batch();
+    _create(b, Paths.staff, ref.id, {
+      'name': name.trim(),
+      'phone': phone.trim(),
+    });
+    _commit(b);
+    return ref.id;
+  }
+
+  Future<void> updateStaff(Staff s) => _amend(Paths.staff, s.id, {
+    'name': s.name.trim(),
+    'phone': s.phone.trim(),
+  });
+
+  /// Sets the day rate of [staffId] (doc id = staff id).
+  Future<void> setStaffRate(String staffId, int dayRateMillimes) async {
+    if (dayRateMillimes < 0) {
+      throw ArgumentError.value(dayRateMillimes, 'dayRateMillimes');
+    }
+    final cur = await _currentOrNull(Paths.staffRates, staffId);
+    if (cur == null) {
+      final b = db.batch();
+      _create(b, Paths.staffRates, staffId, {
+        'dayRateMillimes': dayRateMillimes,
+      });
+      _commit(b);
+    } else {
+      await _amend(Paths.staffRates, staffId, {
+        'dayRateMillimes': dayRateMillimes,
+      });
+    }
+  }
+
+  /// A shift starting at [at] (now by default).
+  Future<String> checkIn(String staffId, {DateTime? at}) async {
+    final ref = _col(Paths.attendance).doc();
+    final b = db.batch();
+    _create(b, Paths.attendance, ref.id, {
+      'staffId': staffId,
+      'inAt': Timestamp.fromDate(at ?? DateTime.now()),
+    });
+    _commit(b);
+    return ref.id;
+  }
+
+  /// Sets the in and out times of a shift (out null = still working).
+  Future<void> setShiftTimes(String id, DateTime inAt, DateTime? outAt) =>
+      _amend(Paths.attendance, id, {
+        'inAt': Timestamp.fromDate(inAt),
+        'outAt': outAt == null ? null : Timestamp.fromDate(outAt),
+      });
+
+  Future<String> addAdvance(Advance a) async {
+    final ref = _col(Paths.advances).doc();
+    final b = db.batch();
+    _create(b, Paths.advances, ref.id, _stored(a.toMap())..remove('status'));
+    _commit(b);
+    return ref.id;
+  }
+
+  Future<void> setDayHours(int hours) {
+    if (hours < 1 || hours > 24) throw ArgumentError.value(hours, 'hours');
+    return _amendSettings((_) => {'dayHours': hours});
+  }
+
+  /// Makes a worker account a chief ([chief] true) or a plain worker.
+  Future<void> setChief(String uid, bool chief) => db
+      .collection(Paths.users)
+      .doc(uid)
+      .update({'role': chief ? Role.chief.name : Role.worker.name});
 
   // ---------------------------------------------------------------- photos
 

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/box_balances.dart';
 import '../domain/models.dart';
+import '../domain/staff.dart';
 import '../strings.dart';
 import 'auth_service.dart';
 import 'firestore_paths.dart';
@@ -83,6 +84,7 @@ class Session {
   const Session(this.status, {this.user, this.settings});
 
   bool get isOwner => status == SessionStatus.ready && user?.role == Role.owner;
+  bool get isChief => status == SessionStatus.ready && user?.role == Role.chief;
 }
 
 final sessionProvider = Provider<Session>((ref) {
@@ -112,6 +114,11 @@ final sessionProvider = Provider<Session>((ref) {
 
 final isOwnerProvider = Provider<bool>(
   (ref) => ref.watch(sessionProvider.select((s) => s.isOwner)),
+);
+
+/// Owner or chief: may mark the staff's attendance.
+final canMarkAttendanceProvider = Provider<bool>(
+  (ref) => ref.watch(sessionProvider.select((s) => s.isOwner || s.isChief)),
 );
 
 /// Null until the session is ready. Rebuilt only when the user or the active
@@ -258,13 +265,33 @@ final shipmentPricesProvider = _ownerOnly<Map<String, ShipmentPrice>>(
   (r) => r.shipmentPrices(),
 );
 
+final staffProvider = _operational<List<Staff>>(const [], (r) => r.staff());
+
+/// Shifts: owner and chief only (the rules refuse plain workers).
+final attendanceProvider = StreamProvider<List<Attendance>>((ref) {
+  final repo = ref.watch(repoProvider);
+  if (!ref.watch(canMarkAttendanceProvider) || repo == null) {
+    return Stream.value(const []);
+  }
+  return repo.attendance();
+});
+
+final advancesProvider = _ownerOnly<List<Advance>>(
+  const [],
+  (r) => r.advances(),
+);
+final staffRatesProvider = _ownerOnly<Map<String, int>>(
+  const {},
+  (r) => r.staffRates(),
+);
+
 /// The worker accounts (owner only: workers cannot list users).
 final workersProvider = StreamProvider<List<AppUser>>((ref) {
   if (!ref.watch(isOwnerProvider)) return Stream.value(const []);
   return ref
       .watch(firestoreProvider)
       .collection(Paths.users)
-      .where('role', isEqualTo: Role.worker.name)
+      .where('role', whereIn: [Role.worker.name, Role.chief.name])
       .snapshots()
       .map(
         (s) =>

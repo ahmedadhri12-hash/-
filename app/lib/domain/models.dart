@@ -14,7 +14,7 @@ enum MovementKind {
 
 enum BuyerType { factory, person }
 
-enum Role { owner, worker }
+enum Role { owner, worker, chief }
 
 enum PaymentDirection { fromBuyer, toFarmer }
 
@@ -620,6 +620,9 @@ class AppSettings {
   /// How many boxes the agency owns itself (not owed to any factory).
   final int ownBoxes;
 
+  /// Hours of a full working day (staff pay is pro rata of it).
+  final int dayHours;
+
   /// Varieties / expense categories the owner hid from the pickers. They stay
   /// in the lists above (old records keep showing their names).
   final List<String> hiddenVarieties;
@@ -637,6 +640,7 @@ class AppSettings {
     this.activeSeasonId = '',
     this.agencyName = '',
     this.ownBoxes = 0,
+    this.dayHours = 8,
     this.hiddenVarieties = const [],
     this.hiddenExpenseCategories = const [],
     this.pendingWorkers = const {},
@@ -682,6 +686,7 @@ class AppSettings {
     activeSeasonId: (m['activeSeasonId'] as String?) ?? '',
     agencyName: (m['agencyName'] as String?) ?? '',
     ownBoxes: (m['ownBoxes'] as int?) ?? 0,
+    dayHours: (m['dayHours'] as int?) ?? 8,
     hiddenVarieties:
         (m['hiddenVarieties'] as List?)?.cast<String>() ?? const [],
     hiddenExpenseCategories:
@@ -700,6 +705,7 @@ class AppSettings {
     'activeSeasonId': activeSeasonId,
     'agencyName': agencyName,
     'ownBoxes': ownBoxes,
+    'dayHours': dayHours,
     'hiddenVarieties': hiddenVarieties,
     'hiddenExpenseCategories': hiddenExpenseCategories,
     'pendingWorkers': pendingWorkers,
