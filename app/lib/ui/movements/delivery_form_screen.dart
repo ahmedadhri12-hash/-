@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../domain/box_balances.dart';
 import '../../domain/models.dart';
 import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
+import '../boxes/boxes_screen.dart' show buyerNames;
 import '../format.dart';
 import '../widgets/box_color.dart';
 import '../widgets/number_field.dart';
@@ -37,6 +39,9 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   String? _variety;
   bool _initialized = false;
   bool _priceTouched = false;
+
+  /// The box owner was picked by hand: picking a farmer no longer changes it.
+  bool _factoryTouched = false;
   bool _showErrors = false;
   bool _saving = false;
 
@@ -108,11 +113,22 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   ) {
     setState(() {
       _farmerId = id;
+      if (!_editing && !_factoryTouched) _autoFactory(id, movements);
       if (!_editing && !_priceTouched) {
         final p = _lastPriceFor(id, movements, prices);
         _price.text = p == null ? '' : dinarsText(p);
       }
     });
+  }
+
+  /// The box owner becomes the factory whose boxes the farmer holds most.
+  void _autoFactory(String farmerId, List<Movement> movements) {
+    final buyers = ref.read(buyersProvider).value ?? const <Buyer>[];
+    final pick = likelyBoxOwner(farmerBoxesByOwner(farmerId, movements), [
+      for (final b in buyers)
+        if (b.type == BuyerType.factory) b.id,
+    ]);
+    if (pick != null) _factoryId = pick;
   }
 
   void _init({
@@ -153,6 +169,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     final f = widget.farmerId;
     if (f != null) {
       _farmerId = f;
+      _autoFactory(f, movements);
       final p = _lastPriceFor(f, movements, prices);
       if (p != null) _price.text = dinarsText(p);
     }
@@ -301,6 +318,27 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     }.toList();
     final net = _rawNet;
 
+    // Whose boxes the farmer holds (this delivery itself left out when
+    // editing), and a warning when the delivery does not match them.
+    final names = buyerNames(buyersA.requireValue);
+    final held = _farmerId == null
+        ? const <String, int>{}
+        : farmerBoxesByOwner(
+            _farmerId!,
+            movements.where((m) => m.id != widget.editId),
+          );
+    String? boxWarning;
+    final fromFactory = (_boxCount ?? 0) - (_ownBoxCount ?? 0);
+    if (farmer != null && factory != null && fromFactory > 0) {
+      final has = held[factory.id] ?? 0;
+      final name = boxOwnerLabel(factory);
+      if (has == 0) {
+        boxWarning = S.notHisBoxes(name);
+      } else if (fromFactory > has) {
+        boxWarning = S.moreThanHeld(has, name);
+      }
+    }
+
     String? pickErr(Object? v) =>
         _showErrors && v == null ? S.fieldRequired : null;
 
@@ -321,6 +359,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               errorText: pickErr(farmer),
               onChanged: (f) => _pickFarmer(f.id, movements, prices),
             ),
+            if (farmer != null) _holdingsView(held, names, buyersA.requireValue),
             const SizedBox(height: 12),
             PickerField<Buyer>(
               key: const Key('factoryPicker'),
@@ -329,7 +368,10 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               labelOf: boxOwnerLabel,
               value: factory,
               errorText: pickErr(factory),
-              onChanged: (b) => setState(() => _factoryId = b.id),
+              onChanged: (b) => setState(() {
+                _factoryId = b.id;
+                _factoryTouched = true;
+              }),
             ),
             const SizedBox(height: 12),
             NumberField(
@@ -356,6 +398,20 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
                     : S.ownBoxesTooMany,
               ),
             ],
+            if (boxWarning != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  boxWarning,
+                  key: const Key('boxOwnerWarning'),
+                  style: const TextStyle(
+                    fontFamily: appFontFamily,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.negative,
+                  ),
+                ),
+              ),
             const SizedBox(height: 12),
             NumberField(
               key: const Key('tare'),
@@ -427,6 +483,61 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// "عندو: 30 صندوق متاع معمل الواحة · أخضر، ..." under the farmer picker.
+  Widget _holdingsView(
+    Map<String, int> held,
+    Map<String, String> names,
+    List<Buyer> buyers,
+  ) {
+    String label(String owner) {
+      final b = buyers.where((x) => x.id == owner).firstOrNull;
+      return b == null ? (names[owner] ?? '') : boxOwnerLabel(b);
+    }
+
+    const style = TextStyle(fontFamily: appFontFamily, fontSize: 15);
+    final owners = held.keys.toList()
+      ..sort((a, b) => held[b]!.compareTo(held[a]!));
+    return Container(
+      key: const Key('farmerHoldings'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.date.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: owners.isEmpty
+          ? const Text(S.farmerHoldsNone, style: style)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.farmerHolds,
+                  style: style.copyWith(fontWeight: FontWeight.w700),
+                ),
+                for (final o in owners)
+                  Row(
+                    children: [
+                      if (buyers.any((b) => b.id == o)) ...[
+                        BoxColorDot(
+                          buyers.firstWhere((b) => b.id == o).boxColor,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Text(
+                          S.heldOf(held[o]!, label(o)),
+                          key: ValueKey('held:$o'),
+                          style: style,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
     );
   }
 }

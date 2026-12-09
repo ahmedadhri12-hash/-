@@ -9,6 +9,7 @@ import '../../domain/units.dart';
 import '../../strings.dart';
 import '../../theme.dart';
 import '../boxes/boxes_screen.dart';
+import '../widgets/box_color.dart';
 import '../export/export_actions.dart';
 import '../widgets/stat_card.dart';
 
@@ -42,7 +43,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   _Period _period = _Period.season;
-  bool _showFactories = false;
 
   DateRange _range(DateTime now, Season? season) => switch (_period) {
     _Period.today => DateRange.today(now: now),
@@ -181,11 +181,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
     return _Section(
       title: S.boxesTitle,
-      onTap: () => setState(() => _showFactories = !_showFactories),
-      trailing: Icon(
-        _showFactories ? Icons.expand_less : Icons.expand_more,
-        color: AppColors.muted,
-      ),
+      onTap: () => context.push('/boxes'),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(14),
@@ -226,25 +223,98 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(height: 8),
           AgencyBoxRows(balance: agency),
         ],
-        if (_showFactories) ...[
-          const SizedBox(height: 12),
-          if (owners.isEmpty)
-            const Text(S.noFactoryBoxes)
-          else
-            for (final o in owners)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: FactoryBoxRows(
-                  name: names[o] ?? '',
-                  balance: summary.boxes[o]!,
-                  colorKey:
-                      buyerBoxColors(
-                        ref.watch(buyersProvider).value ?? const [],
-                      )[o] ??
-                      '',
+        const SizedBox(height: 12),
+        if (owners.isEmpty)
+          const Text(S.noFactoryBoxes)
+        else
+          _ownersTable(owners, names, summary),
+      ],
+    );
+  }
+
+  /// One row per box owner: whose boxes are where. Always shown, so the
+  /// owner sees at a glance which factory the remaining boxes belong to.
+  Widget _ownersTable(
+    List<String> owners,
+    Map<String, String> names,
+    Summary summary,
+  ) {
+    final colors = buyerBoxColors(ref.watch(buyersProvider).value ?? const []);
+    const head = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 12,
+      height: 1.2,
+      color: AppColors.muted,
+    );
+    const cell = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+    );
+    Widget num(int n, {Color color = AppColors.ink, Key? key}) => Expanded(
+      flex: 2,
+      child: Text(
+        '$n',
+        key: key,
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+        style: cell.copyWith(color: n == 0 ? AppColors.muted : color),
+      ),
+    );
+    Widget h(String t) => Expanded(
+      flex: 2,
+      child: Text(t, textAlign: TextAlign.center, style: head),
+    );
+    return Column(
+      key: const Key('boxOwnersTable'),
+      children: [
+        Row(
+          children: [
+            const Expanded(flex: 4, child: Text(S.boxOwnerCol, style: head)),
+            h(S.withFarmers),
+            h(S.emptyInAgency),
+            h(S.fullInAgency),
+            h(S.owedCol),
+          ],
+        ),
+        for (final (i, o) in owners.indexed)
+          Container(
+            key: ValueKey('boxOwner:$o'),
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            decoration: BoxDecoration(
+              color: gradeTints[i % gradeTints.length],
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: Row(
+                    children: [
+                      BoxColorDot(colors[o] ?? '', size: 14),
+                      if (boxColorName(colors[o] ?? '').isNotEmpty)
+                        const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          names[o] ?? '',
+                          style: cell.copyWith(fontSize: 15),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-        ],
+                num(summary.boxes[o]!.withFarmers),
+                num(summary.boxes[o]!.emptyInAgency),
+                num(summary.boxes[o]!.fullInAgency),
+                num(
+                  summary.boxes[o]!.owedToFactory,
+                  color: AppColors.negative,
+                  key: ValueKey('owed:$o'),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

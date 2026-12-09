@@ -59,6 +59,57 @@ void main() {
     addTearDown(view.resetDevicePixelRatio);
   });
 
+  testWidgets('picking the farmer shows whose boxes he holds, picks that '
+      'factory and warns when the delivery does not match', (tester) async {
+    final (db, farmer) = await _seeded();
+    final repo = repoFor(db);
+    final nakhla = await repo.addBuyer(
+      const Buyer(
+        id: '',
+        type: BuyerType.factory,
+        name: 'معمل النخلة',
+        boxColor: 'blue',
+      ),
+    );
+    await repo.addMovement(
+      Movement(
+        id: '',
+        kind: MovementKind.farmerBoxesOut,
+        date: DateTime(2026, 12, 1),
+        seasonId: 's1',
+        farmerId: farmer,
+        buyerId: nakhla,
+        boxCount: 30,
+        createdBy: 'owner1',
+      ),
+    );
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    await _pick(tester, 'farmerPicker', S.farmerPick(17, 'محمد بن علي'));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('farmerHoldings')),
+        matching: find.text(S.heldOf(30, 'معمل النخلة · أزرق')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('factoryPicker')),
+        matching: find.text('معمل النخلة · أزرق'),
+      ),
+      findsOneWidget,
+    );
+    await _type(tester, 'boxes', '40');
+    expect(
+      find.text(S.moreThanHeld(30, 'معمل النخلة · أزرق')),
+      findsOneWidget,
+    );
+    await _pick(tester, 'factoryPicker', 'معمل الواحة');
+    expect(find.text(S.notHisBoxes('معمل الواحة')), findsOneWidget);
+    await _type(tester, 'boxes', '');
+    expect(find.byKey(const Key('boxOwnerWarning')), findsNothing);
+  });
+
   testWidgets('arabic-indic gross shows live net 500 كغ and the formula', (
     tester,
   ) async {

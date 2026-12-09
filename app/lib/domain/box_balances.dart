@@ -152,3 +152,50 @@ Set<String> personBuyerIdsOf(Iterable<Buyer> buyers) => {
   for (final b in buyers)
     if (b.type == BuyerType.person) b.id,
 };
+
+/// The boxes [farmerId] still holds, by owner (a factory's buyerId, or
+/// [agencyBoxOwner] for the agency's own boxes). Owners at zero or below
+/// are left out. A delivery gives back its agency boxes (ownBoxCount) to
+/// the agency and the rest to the delivery's box owner.
+Map<String, int> farmerBoxesByOwner(String farmerId, Iterable<Movement> ms) {
+  final out = <String, int>{};
+  void add(String? owner, int n) {
+    if (owner == null || n == 0) return;
+    out[owner] = (out[owner] ?? 0) + n;
+  }
+
+  for (final m in ms) {
+    if (m.isCancelled || m.farmerId != farmerId) continue;
+    switch (m.kind) {
+      case MovementKind.farmerBoxesOut:
+        add(m.buyerId, m.boxCount);
+      case MovementKind.farmerEmptyReturn:
+      case MovementKind.boxesLost:
+        add(m.buyerId, -m.boxCount);
+      case MovementKind.delivery:
+        final own = m.ownBoxCount.clamp(0, m.boxCount);
+        add(agencyBoxOwner, -own);
+        add(m.buyerId, -(m.boxCount - own));
+      case MovementKind.factoryBoxesIn:
+      case MovementKind.factoryBoxesReturn:
+      case MovementKind.shipment:
+        break;
+    }
+  }
+  out.removeWhere((_, n) => n <= 0);
+  return out;
+}
+
+/// The owner whose boxes [farmerId] holds the most of, among [factoryIds]
+/// (null when he holds none of theirs).
+String? likelyBoxOwner(
+  Map<String, int> held,
+  Iterable<String> factoryIds,
+) {
+  String? best;
+  for (final id in factoryIds) {
+    final n = held[id] ?? 0;
+    if (n > 0 && (best == null || n > held[best]!)) best = id;
+  }
+  return best;
+}

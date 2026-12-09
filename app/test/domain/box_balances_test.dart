@@ -137,4 +137,22 @@ void main() {
       expect(b.stillHeld, 70 - 25 - 5 - 2);
     });
   });
+
+  test('a farmer holds boxes by owner; a delivery gives back agency boxes '
+      'to the agency and the rest to its owner', () {
+    final ms = [
+      mv(MovementKind.farmerBoxesOut, 30, farmer: 'A', buyer: 'F'),
+      mv(MovementKind.farmerBoxesOut, 20, farmer: 'A', buyer: 'G'),
+      mv(MovementKind.farmerBoxesOut, 10, farmer: 'A', buyer: agencyBoxOwner),
+      mv(MovementKind.farmerBoxesOut, 99, farmer: 'B', buyer: 'F'),
+      mv(MovementKind.delivery, 15, farmer: 'A', buyer: 'F', own: 5),
+      mv(MovementKind.farmerEmptyReturn, 20, farmer: 'A', buyer: 'G'),
+      mv(MovementKind.farmerBoxesOut, 7, farmer: 'A', buyer: 'G',
+          status: 'cancelled'),
+    ];
+    final held = farmerBoxesByOwner('A', ms);
+    expect(held, {'F': 20, agencyBoxOwner: 5});
+    expect(likelyBoxOwner(held, ['F', 'G']), 'F');
+    expect(likelyBoxOwner(held, ['G']), isNull);
+  });
 }

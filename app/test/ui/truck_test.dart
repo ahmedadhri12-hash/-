@@ -211,10 +211,58 @@ void main() {
     await _pick(tester, 'buyerPicker', 'معمل الواحة');
     await _type(tester, 'boxes', '5');
     expect(find.text(S.boxesExceedWarning(5, 0)), findsOneWidget);
+    expect(find.text(S.fullOfFactory(0)), findsOneWidget);
     await _type(tester, 'tare', '2');
     await _type(tester, 'gross', '100');
     await _type(tester, 'plate', _plate);
     expect(_saveButton(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('too many boxes: lists the full boxes of other factories', (
+    tester,
+  ) async {
+    final s = await _seeded();
+    final repo = repoFor(s.db);
+    final nakhla = await repo.addBuyer(
+      const Buyer(
+        id: '',
+        type: BuyerType.factory,
+        name: 'معمل النخلة',
+        boxColor: 'red',
+      ),
+    );
+    Movement mv(MovementKind k, int n, {String? farmer}) => Movement(
+      id: '',
+      kind: k,
+      date: DateTime(2026, 12, 1),
+      seasonId: 's1',
+      farmerId: farmer,
+      buyerId: nakhla,
+      boxCount: n,
+      tareGrams: k == MovementKind.delivery ? 2000 : null,
+      grossGrams: k == MovementKind.delivery ? 800000 : null,
+      variety: k == MovementKind.delivery ? 'صنف أول' : null,
+      createdBy: 'owner1',
+    );
+    await repo.addMovement(mv(MovementKind.factoryBoxesIn, 40));
+    await repo.addMovement(
+      mv(MovementKind.farmerBoxesOut, 40, farmer: s.farmer),
+    );
+    await repo.addMovement(mv(MovementKind.delivery, 40, farmer: s.farmer));
+    await pumpAt(tester, s.db, uid: 'worker1', location: '/truck/new');
+    await _pick(tester, 'buyerPicker', 'معمل الواحة');
+    await _type(tester, 'boxes', '40');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('boxesExceed')),
+        matching: find.text(S.heldOf(40, 'معمل النخلة · أحمر')),
+      ),
+      findsOneWidget,
+    );
+    // The right factory: no warning.
+    await _pick(tester, 'buyerPicker', 'معمل النخلة');
+    expect(find.text(S.fullOfFactory(40)), findsOneWidget);
+    expect(find.byKey(const Key('boxesExceed')), findsNothing);
   });
 
   testWidgets('negative net blocks save', (tester) async {

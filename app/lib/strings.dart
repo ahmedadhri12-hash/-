@@ -194,6 +194,21 @@ class S {
   static const unlinedTrucks = 'شاحنات بلا تفصيل الأصناف';
   static const addVarietyLine = 'زيد صنف';
   static const linesMustEqualNet = 'مجموع الأصناف لازم يساوي الصافي';
+  // Whose boxes a farmer holds (delivery form) / full boxes per factory
+  // (truck form).
+  static const boxOwnerCol = 'مولى الصناديق';
+  static const owedCol = 'عليّ';
+  static const farmerHoldsNone = 'الفلاح ما عندوش صناديق مسجّلة.';
+  static const farmerHolds = 'عندو:';
+  static String heldOf(int n, String owner) => '$n صندوق متاع $owner';
+  static String notHisBoxes(String owner) =>
+      'ردّ بالك: الفلاح ما عندوش صناديق متاع $owner';
+  static String moreThanHeld(int n, String owner) =>
+      'ردّ بالك: الفلاح عندو كان $n صندوق متاع $owner';
+  static String fullOfFactory(int n) =>
+      'في الوكالة $n صندوق معبّي متاع هالمعمل';
+  static const otherFullBoxes =
+      'الصناديق المعبّية الأخرى متاع معامل أخرى، ما تبعثهمش في هالكاميون:';
   static String boxesExceedWarning(int count, int full) =>
       'الصناديق ($count) أكثر من الممتلئة في الوكالة ($full)';
   static const kgUnit = 'كغ';

@@ -224,16 +224,15 @@ void main() {
     expect(find.text(S.pendingTrucksAlert(1)), findsOneWidget);
   });
 
-  testWidgets('boxes card: totals and per-factory breakdown on tap', (
-    tester,
-  ) async {
+  testWidgets('boxes card: totals and the per-factory table, always shown; '
+      'the title opens the boxes screen', (tester) async {
     final db = await _scenario();
-    await pumpAt(tester, db, uid: 'owner1', location: '/');
+    final c = await pumpAt(tester, db, uid: 'owner1', location: '/');
     expect(_in('boxesWithFarmers', '5'), findsOneWidget);
-    expect(find.text('معمل الواحة'), findsNothing);
-    await tester.tap(find.text(S.withFarmers));
+    expect(_in('boxOwnersTable', 'معمل الواحة'), findsOneWidget);
+    await tester.tap(find.text(S.boxesTitle).first);
     await tester.pumpAndSettle();
-    expect(find.text('معمل الواحة'), findsOneWidget);
+    expect(_location(c), '/boxes');
   });
 
   testWidgets(
@@ -323,7 +322,7 @@ void main() {
   ) async {
     final db = await _scenario();
     final c = await pumpAt(tester, db, uid: 'worker1', location: '/');
-    expect(find.text(S.emptyInAgency), findsOneWidget);
+    expect(find.text(S.emptyInAgency), findsWidgets);
     expect(find.text(S.datesHeroTitle), findsOneWidget);
     expect(find.text(S.approxProfit), findsNothing);
     expect(find.text(S.moneySection), findsNothing);

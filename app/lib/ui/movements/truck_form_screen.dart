@@ -10,6 +10,7 @@ import '../../strings.dart';
 import '../../theme.dart';
 import '../format.dart';
 import '../photos/photo_strip.dart';
+import '../widgets/box_color.dart';
 import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
 import 'movement_actions.dart';
@@ -257,13 +258,20 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
     // Warn (never block) when a factory truck takes more full boxes than the
     // agency holds for that factory.
     final boxes = _boxCount;
+    final balances = boxBalancesByFactory(
+      movements.where((m) => m.id != widget.editId),
+      personBuyerIds: personBuyerIdsOf(buyers),
+    );
     final full = buyer?.type == BuyerType.factory
-        ? (boxBalancesByFactory(
-                movements.where((m) => m.id != widget.editId),
-                personBuyerIds: personBuyerIdsOf(buyers),
-              )[buyer!.id]?.fullInAgency ??
-              0)
+        ? (balances[buyer!.id]?.fullInAgency ?? 0)
         : 0;
+    // Full boxes in the agency that belong to other factories: they must not
+    // leave on this truck.
+    final otherFull = [
+      for (final b in buyers)
+        if (b.id != buyer?.id && (balances[b.id]?.fullInAgency ?? 0) > 0)
+          (b, balances[b.id]!.fullInAgency),
+    ];
     final exceeds =
         buyer?.type == BuyerType.factory && boxes != null && boxes > full;
 
@@ -328,12 +336,51 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
               errorText: _numErr(_boxes.text, _boxCount),
               helperText: _isPerson ? S.personBoxesHint : null,
             ),
-            if (exceeds)
+            if (buyer?.type == BuyerType.factory)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  S.boxesExceedWarning(boxes, full),
-                  style: warnStyle.copyWith(color: AppColors.accent),
+                  S.fullOfFactory(full),
+                  key: const Key('fullOfFactory'),
+                  style: warnStyle.copyWith(fontWeight: FontWeight.w400),
+                ),
+              ),
+            if (exceeds)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(
+                  key: const Key('boxesExceed'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      S.boxesExceedWarning(boxes, full),
+                      style: warnStyle.copyWith(color: AppColors.negative),
+                    ),
+                    if (otherFull.isNotEmpty) ...[
+                      Text(
+                        S.otherFullBoxes,
+                        style: warnStyle.copyWith(
+                          fontSize: 14,
+                          color: AppColors.negative,
+                        ),
+                      ),
+                      for (final (b, n) in otherFull)
+                        Row(
+                          children: [
+                            BoxColorDot(b.boxColor, size: 14),
+                            const SizedBox(width: 6),
+                            Text(
+                              S.heldOf(n, boxOwnerLabel(b)),
+                              key: ValueKey('otherFull:${b.id}'),
+                              style: warnStyle.copyWith(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ],
                 ),
               ),
             const SizedBox(height: 12),
