@@ -266,7 +266,8 @@ class S {
   static const ownBoxesTooMany = 'أكثر من عدد الصناديق';
   static const boughtAt = 'شريت';
   static const soldAt = 'بعت';
-  static String priceAtKg(String price, String kg) => '$price/كغ × $kg';
+  static const priceCol = 'السوم (د/كغ)';
+  static const qtyCol = 'الكمية';
   static const received = 'وصلني';
   static const factoriesOweMe = 'نسال المعامل';
   static const paidOut = 'عطيت';

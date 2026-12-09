@@ -247,25 +247,67 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final unlined = unlinedShipmentGrams(upTo);
     final head = Theme.of(context).textTheme.labelMedium
         ?.copyWith(color: AppColors.muted);
-    const priceStyle = TextStyle(fontSize: 12, color: AppColors.muted);
+    const priceHead = TextStyle(fontSize: 12, color: AppColors.muted);
+    const priceText = TextStyle(fontSize: 14, color: Colors.black87);
+    const priceLabel = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      color: Colors.black87,
+    );
+    // Numbers are laid out left to right so a minus stays in front.
     Widget cell(
       String text, {
       TextStyle? style,
       int flex = 2,
       bool start = false,
+      bool number = false,
     }) => Expanded(
       flex: flex,
       child: Text(
         text,
         style: style,
         textAlign: start ? TextAlign.start : TextAlign.center,
+        textDirection: number ? TextDirection.ltr : null,
       ),
     );
-    Widget priceLines(String label, List<PriceLine> lines) => Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Text(
-        '$label: ${lines.map((l) => S.priceAtKg(formatMoney(l.priceMillimesPerKg), formatKg(l.grams))).join('  ·  ')}',
-        style: priceStyle,
+    Widget priceRow(String label, String price, String qty, TextStyle style) =>
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Row(
+            children: [
+              cell(label, style: priceLabel, start: true),
+              cell(price, style: style, flex: 3, number: price != ''),
+              cell(qty, style: style, flex: 3),
+            ],
+          ),
+        );
+    String priceNumber(int millimes) {
+      final m = formatMoney(millimes);
+      return m.substring(0, m.length - ' د'.length);
+    }
+
+    List<Widget> priceGroup(String label, List<PriceLine> lines) => [
+      for (final (i, l) in lines.indexed)
+        priceRow(
+          i == 0 ? label : '',
+          priceNumber(l.priceMillimesPerKg),
+          formatKg(l.grams),
+          priceText,
+        ),
+    ];
+    Widget priceTable(VarietyPrices p) => Container(
+      key: const Key('priceTable'),
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 4),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Colors.black12)),
+      ),
+      child: Column(
+        children: [
+          priceRow('', S.priceCol, S.qtyCol, priceHead),
+          if (p.buy.isNotEmpty) ...priceGroup(S.boughtAt, p.buy),
+          if (p.sell.isNotEmpty) ...priceGroup(S.soldAt, p.sell),
+        ],
       ),
     );
 
@@ -338,20 +380,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              cell(formatKgNumber(flow[g]!.inGrams)),
-                              cell(formatKgNumber(flow[g]!.outGrams)),
+                              cell(
+                                formatKgNumber(flow[g]!.inGrams),
+                                number: true,
+                              ),
+                              cell(
+                                formatKgNumber(flow[g]!.outGrams),
+                                number: true,
+                              ),
                               cell(
                                 formatKgNumber(flow[g]!.leftGrams),
+                                number: true,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
                           ),
-                          if (prices[g]?.buy.isNotEmpty ?? false)
-                            priceLines(S.boughtAt, prices[g]!.buy),
-                          if (prices[g]?.sell.isNotEmpty ?? false)
-                            priceLines(S.soldAt, prices[g]!.sell),
+                          if ((prices[g]?.buy.isNotEmpty ?? false) ||
+                              (prices[g]?.sell.isNotEmpty ?? false))
+                            priceTable(prices[g]!),
                         ],
                       ),
                     ),

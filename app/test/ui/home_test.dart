@@ -268,15 +268,23 @@ void main() {
   ) async {
     final db = await _scenario();
     await pumpAt(tester, db, uid: 'owner1', location: '/');
+    final table = find.byKey(const Key('priceTable'));
+    expect(table, findsOneWidget);
+    Finder inPrices(String t) =>
+        find.descendant(of: table, matching: find.text(t));
+    expect(inPrices(S.boughtAt), findsOneWidget);
+    expect(inPrices(S.priceCol), findsOneWidget);
+    // Cheapest first, each price on its own row.
+    expect(inPrices('2.400'), findsOneWidget);
+    expect(inPrices('255 كغ'), findsOneWidget);
+    expect(inPrices('2.500'), findsOneWidget);
+    expect(inPrices('500 كغ'), findsOneWidget);
     expect(
-      find.text(
-        '${S.boughtAt}: '
-        '${S.priceAtKg('2.400 د', '255 كغ')}  ·  ${S.priceAtKg('2.500 د', '500 كغ')}',
-      ),
-      findsOneWidget,
+      tester.getTopLeft(inPrices('2.400')).dy,
+      lessThan(tester.getTopLeft(inPrices('2.500')).dy),
     );
     await pumpAt(tester, db, uid: 'worker1', location: '/');
-    expect(find.textContaining('${S.boughtAt}:'), findsNothing);
+    expect(find.byKey(const Key('priceTable')), findsNothing);
   });
 
   testWidgets('agency boxes card: only once the agency has boxes', (
