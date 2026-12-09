@@ -61,12 +61,16 @@ class Buyer {
   final String name;
   final String phone;
   final String address;
+
+  /// The date grades this buyer takes (prices are owner-only, elsewhere).
+  final List<String> varieties;
   const Buyer({
     required this.id,
     required this.type,
     required this.name,
     this.phone = '',
     this.address = '',
+    this.varieties = const [],
   });
 
   factory Buyer.fromMap(Map<String, dynamic> m) => Buyer(
@@ -75,10 +79,17 @@ class Buyer {
         name: m['name'] as String,
         phone: (m['phone'] as String?) ?? '',
         address: (m['address'] as String?) ?? '',
+        varieties: ((m['varieties'] as List?) ?? const []).cast<String>(),
       );
 
-  Map<String, dynamic> toMap() =>
-      {'id': id, 'type': type.name, 'name': name, 'phone': phone, 'address': address};
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'type': type.name,
+        'name': name,
+        'phone': phone,
+        'address': address,
+        'varieties': varieties,
+      };
 
   @override
   bool operator ==(Object other) =>
@@ -87,9 +98,11 @@ class Buyer {
       other.type == type &&
       other.name == name &&
       other.phone == phone &&
-      other.address == address;
+      other.address == address &&
+      _listEq(other.varieties, varieties);
   @override
-  int get hashCode => Object.hash(id, type, name, phone, address);
+  int get hashCode =>
+      Object.hash(id, type, name, phone, address, Object.hashAll(varieties));
 }
 
 class Truck {

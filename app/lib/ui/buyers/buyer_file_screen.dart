@@ -13,6 +13,7 @@ import '../format.dart';
 import '../money/money_actions.dart';
 import '../movements/movement_actions.dart';
 import '../widgets/call_button.dart';
+import '../widgets/number_field.dart';
 import '../widgets/stat_card.dart';
 import 'buyers_list_screen.dart';
 
@@ -109,6 +110,7 @@ class BuyerFileScreen extends ConsumerWidget {
                 LabelValueRow(label: S.address, value: buyer.address),
             ],
           ),
+          _GradesCard(buyer: buyer, isOwner: isOwner, movements: movements),
           if (isOwner)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -300,6 +302,293 @@ class _PaymentsCard extends StatelessWidget {
     return SectionCard(
       title: S.paymentsTitle,
       children: [for (final p in mine) PaymentTile(payment: p)],
+    );
+  }
+}
+
+/// The grades this buyer takes. The owner also sees, per grade, the agreed
+/// price and the last price the buyer actually paid, and edits both lists.
+class _GradesCard extends ConsumerWidget {
+  const _GradesCard({
+    required this.buyer,
+    required this.isOwner,
+    required this.movements,
+  });
+
+  final Buyer buyer;
+  final bool isOwner;
+  final List<Movement> movements;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final order =
+        ref.watch(settingsProvider).value?.varieties ?? const <String>[];
+    final agreed = isOwner
+        ? (ref.watch(buyerPricesProvider).value ??
+                  const <String, Map<String, int>>{})[buyer.id] ??
+              const <String, int>{}
+        : const <String, int>{};
+    final last = isOwner
+        ? lastSalePricesFor(
+            buyer.id,
+            movements,
+            ref.watch(shipmentPricesProvider).value ?? const {},
+          )
+        : const <String, int>{};
+    int rank(String v) {
+      final i = order.indexOf(v);
+      return i < 0 ? order.length : i;
+    }
+
+    final grades = {...buyer.varieties, ...agreed.keys, ...last.keys}.toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
+    const head = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 13,
+      color: AppColors.muted,
+    );
+    const cell = TextStyle(fontFamily: appFontFamily, fontSize: 16);
+    String price(int? m) {
+      if (m == null || m <= 0) return '—';
+      final t = formatMoney(m);
+      return t.substring(0, t.length - ' د'.length);
+    }
+
+    return SectionCard(
+      title: S.buyerGradesTitle,
+      children: [
+        if (grades.isEmpty)
+          Text(
+            isOwner ? S.buyerGradesEmptyOwner : S.buyerGradesEmpty,
+            style: head.copyWith(fontSize: 15),
+          )
+        else if (!isOwner)
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final g in grades)
+                Chip(
+                  label: Text(g),
+                  backgroundColor: gradeTint(g, order),
+                  side: BorderSide.none,
+                ),
+            ],
+          )
+        else ...[
+          const Row(
+            children: [
+              Expanded(flex: 3, child: Text(S.varietyField, style: head)),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  S.agreedPrice,
+                  style: head,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  S.lastPrice,
+                  style: head,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+          for (final g in grades)
+            Container(
+              key: ValueKey('buyerGrade:$g'),
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: gradeTint(g, order),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      g,
+                      style: cell.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      price(agreed[g]),
+                      key: ValueKey('agreed:$g'),
+                      textAlign: TextAlign.center,
+                      style: cell.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      price(last[g]),
+                      key: ValueKey('last:$g'),
+                      textAlign: TextAlign.center,
+                      style: cell,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(S.pricePerKgNote, style: head),
+          ),
+        ],
+        if (isOwner)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              key: const Key('editBuyerGrades'),
+              icon: const Icon(Icons.tune),
+              label: const Text(S.editBuyerGrades),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => _GradesDialog(buyer: buyer, agreed: agreed),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _GradesDialog extends ConsumerStatefulWidget {
+  const _GradesDialog({required this.buyer, required this.agreed});
+
+  final Buyer buyer;
+  final Map<String, int> agreed;
+
+  @override
+  ConsumerState<_GradesDialog> createState() => _GradesDialogState();
+}
+
+class _GradesDialogState extends ConsumerState<_GradesDialog> {
+  late final Set<String> _picked = {
+    ...widget.buyer.varieties,
+    ...widget.agreed.keys,
+  };
+  final _price = <String, TextEditingController>{};
+  bool _showErrors = false;
+
+  TextEditingController _ctl(String g) => _price.putIfAbsent(
+    g,
+    () => TextEditingController(
+      text: (widget.agreed[g] ?? 0) > 0 ? dinarsText(widget.agreed[g]!) : '',
+    ),
+  );
+
+  @override
+  void dispose() {
+    for (final c in _price.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  bool _bad(String g) {
+    final t = _ctl(g).text.trim();
+    if (t.isEmpty) return false;
+    final v = parseNumber(t);
+    return v == null || v <= 0;
+  }
+
+  Future<void> _save(List<String> all) async {
+    setState(() => _showErrors = true);
+    if (_picked.any(_bad)) return;
+    final repo = ref.read(repoProvider);
+    if (repo == null) return;
+    final picked = [
+      for (final g in all)
+        if (_picked.contains(g)) g,
+    ];
+    final prices = <String, int>{
+      for (final g in picked)
+        if (_ctl(g).text.trim().isNotEmpty)
+          g: dinarsToMillimes(parseNumber(_ctl(g).text)!),
+    };
+    if (!_sameList(picked, widget.buyer.varieties)) {
+      await repo.setBuyerVarieties(widget.buyer.id, picked);
+    }
+    if (!_sameMap(prices, widget.agreed)) {
+      await repo.setBuyerPrices(widget.buyer.id, prices);
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  static bool _sameList(List<String> a, List<String> b) =>
+      a.length == b.length &&
+      [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x);
+
+  static bool _sameMap(Map<String, int> a, Map<String, int> b) =>
+      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(settingsProvider).value;
+    final all = {
+      ...?settings?.activeVarieties,
+      ...widget.buyer.varieties,
+      ...widget.agreed.keys,
+    }.toList();
+    return AlertDialog(
+      title: Text('${S.buyerGradesTitle} · ${widget.buyer.name}'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final g in all)
+              Row(
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: CheckboxListTile(
+                      key: ValueKey('pickGrade:$g'),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(g),
+                      value: _picked.contains(g),
+                      onChanged: (v) => setState(
+                        () => v == true ? _picked.add(g) : _picked.remove(g),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: _picked.contains(g)
+                        ? NumberField(
+                            key: ValueKey('gradePrice:$g'),
+                            controller: _ctl(g),
+                            label: S.agreedPriceField,
+                            errorText: _showErrors && _bad(g)
+                                ? S.numberBad
+                                : null,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(S.cancel),
+        ),
+        FilledButton(
+          key: const Key('saveBuyerGrades'),
+          onPressed: () => _save(all),
+          child: const Text(S.save),
+        ),
+      ],
     );
   }
 }

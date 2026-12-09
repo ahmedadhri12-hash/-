@@ -241,6 +241,13 @@ service cloud.firestore {
     }
 
     // Day rates and advances are money: owner only.
+    // Agreed price per grade for a buyer (id = buyer id): owner only.
+    match /buyerPrices/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validCreate('buyerPrices', id);
+      allow update: if isOwner() && validUpdate('buyerPrices', id);
+      allow delete: if false;
+    }
     match /staffRates/{id} {
       allow read: if isOwner();
       allow create: if isOwner() && validCreate('staffRates', id);
@@ -264,7 +271,7 @@ service cloud.firestore {
       let h = request.resource.data;
       let after = getAfter(docPath(h.path)).data;
       return h.path is string
-        && h.path.matches('(settings|seasons|buyers|farmers|movements|movementPrices|payments|expenses|photos|staff|staffRates|attendance|advances)/[^/]+')
+        && h.path.matches('(settings|seasons|buyers|farmers|movements|movementPrices|payments|expenses|photos|staff|staffRates|attendance|advances|buyerPrices)/[^/]+')
         && hid == h.path.replace('/', '_') + '_' + string(h.version)
         && h.by == me()
         && h.at == request.time

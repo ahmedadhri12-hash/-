@@ -472,3 +472,29 @@ int truckNetAfterLabourMillimes(
   }
   return net;
 }
+
+/// The last price per kg (millimes) [buyerId] paid for each grade, from the
+/// sale lines of his latest truck carrying it (cancelled trucks skipped).
+Map<String, int> lastSalePricesFor(
+  String buyerId,
+  Iterable<Movement> movements,
+  Map<String, ShipmentPrice> shipmentPrices,
+) {
+  final trucks =
+      movements
+          .where(
+            (m) =>
+                !m.isCancelled &&
+                m.kind == MovementKind.shipment &&
+                m.buyerId == buyerId,
+          )
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+  final out = <String, int>{};
+  for (final t in trucks) {
+    for (final l in shipmentPrices[t.id]?.saleLines ?? const <SaleLine>[]) {
+      if (l.priceMillimesPerKg > 0) out[l.variety] = l.priceMillimesPerKg;
+    }
+  }
+  return out;
+}

@@ -111,6 +111,15 @@ class S {
   static const buyerFactory = 'معمل';
   static const buyerPerson = 'شخص';
   static const trucksTitle = 'الكاميونات';
+  static const buyerGradesTitle = 'الأصناف اللي يشريها';
+  static const buyerGradesEmpty = 'ما تحدّدش حتى صنف.';
+  static const buyerGradesEmptyOwner =
+      'ما حدّدتش الأصناف اللي يشريها. اضغط «بدّل الأصناف والأسوام».';
+  static const agreedPrice = 'السوم المتفق';
+  static const lastPrice = 'آخر سوم باع';
+  static const agreedPriceField = 'السوم (د/كغ)';
+  static const pricePerKgNote = 'الأسوام بالدينار للكيلو.';
+  static const editBuyerGrades = 'بدّل الأصناف والأسوام';
   static const noTrucks = 'ما فما حتى كاميو';
   static String boxesCount(int n) => '$n صندوق';
   static const factoryWeight = 'وزن المعمل';

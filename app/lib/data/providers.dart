@@ -280,6 +280,10 @@ final advancesProvider = _ownerOnly<List<Advance>>(
   const [],
   (r) => r.advances(),
 );
+final buyerPricesProvider = _ownerOnly<Map<String, Map<String, int>>>(
+  const {},
+  (r) => r.buyerPrices(),
+);
 final staffRatesProvider = _ownerOnly<Map<String, int>>(
   const {},
   (r) => r.staffRates(),

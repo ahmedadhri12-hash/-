@@ -64,6 +64,14 @@ Future<(FakeFirebaseFirestore, String)> _seeded() async {
 }
 
 void main() {
+  setUp(() {
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    view.physicalSize = const Size(800, 2400);
+    view.devicePixelRatio = 1;
+    addTearDown(view.resetPhysicalSize);
+    addTearDown(view.resetDevicePixelRatio);
+  });
   testWidgets('owner buyer file shows the account with نسالو', (tester) async {
     final (db, id) = await _seeded();
     await pumpAt(tester, db, uid: 'owner1', location: '/buyers/$id');
@@ -134,9 +142,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining(S.writeFailed('')), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, S.save)).onPressed,
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, S.save))
+          .onPressed,
       isNotNull,
     );
+  });
+  testWidgets('owner sets the grades a buyer takes and their agreed prices; '
+      'the last price paid shows beside them', (tester) async {
+    final (db, id) = await _seeded();
+    await pumpAt(tester, db, uid: 'owner1', location: '/buyers/$id');
+    // The seeded truck sold صنف أول at 3.000 د/كغ.
+    expect(find.byKey(const ValueKey('last:صنف أول')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('last:صنف أول'))).data,
+      '3.000',
+    );
+    await tester.tap(find.byKey(const Key('editBuyerGrades')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pickGrade:صنف أول')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('gradePrice:صنف أول')),
+      '3.2',
+    );
+    await tester.tap(find.byKey(const Key('saveBuyerGrades')));
+    await tester.pumpAndSettle();
+    expect((await db.doc('buyers/$id').get())['varieties'], ['صنف أول']);
+    final prices = (await db.doc('buyerPrices/$id').get()).data()!;
+    expect(prices['lines'], [
+      {'variety': 'صنف أول', 'priceMillimesPerKg': 3200},
+    ]);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('agreed:صنف أول'))).data,
+      '3.200',
+    );
+
+    // The worker sees the grade, never a price.
+    await pumpAt(tester, db, uid: 'worker1', location: '/buyers/$id');
+    expect(find.widgetWithText(Chip, 'صنف أول'), findsOneWidget);
+    expect(find.text('3.200'), findsNothing);
+    expect(find.byKey(const Key('editBuyerGrades')), findsNothing);
   });
 }
 

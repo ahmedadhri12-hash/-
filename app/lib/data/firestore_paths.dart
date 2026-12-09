@@ -19,6 +19,7 @@ class Paths {
   static const staffRates = 'staffRates';
   static const attendance = 'attendance';
   static const advances = 'advances';
+  static const buyerPrices = 'buyerPrices';
 
   /// History doc id: `${collection}_${docId}_${version}`.
   static String historyId(String collection, String docId, int version) =>

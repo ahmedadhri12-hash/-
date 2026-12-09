@@ -24,6 +24,10 @@ class _SaleRow {
   final TextEditingController kg;
   final TextEditingController price;
 
+  /// The text put in [price] from the buyer's agreed price, if any: a grade
+  /// change replaces it, never a price typed by hand.
+  String autoPrice = '';
+
   int? get grams {
     final g = parseKgToGrams(kg.text);
     return g == null || g <= 0 ? null : g;
@@ -71,11 +75,32 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
       _rows.isNotEmpty &&
       _rows.every((r) => r.grams != null && r.priceMillimes != null);
 
-  void _init(ShipmentPrice? existing) {
+  /// The buyer's agreed price per grade (millimes per kg).
+  Map<String, int> _agreed = const {};
+
+  /// Fills [r]'s price with the agreed price of its grade, unless the price
+  /// was typed by hand.
+  void _applyAgreed(_SaleRow r) {
+    if (r.price.text.trim().isNotEmpty && r.price.text != r.autoPrice) return;
+    final p = _agreed[r.variety];
+    final text = p == null || p <= 0 ? '' : dinarsText(p);
+    r.price.text = text;
+    r.autoPrice = text;
+  }
+
+  void _init(ShipmentPrice? existing, Movement truck) {
     _initialized = true;
     final lines = existing?.saleLines ?? const <SaleLine>[];
     if (lines.isEmpty) {
-      _rows.add(_SaleRow());
+      // A new sale: one line per grade loaded on the truck, priced at the
+      // buyer's agreed prices.
+      final grades = {
+        for (final l in truck.varietyLines ?? const <VarietyLine>[]) l.variety,
+      };
+      for (final g in grades.isEmpty ? {allVarieties} : grades) {
+        _rows.add(_SaleRow(variety: g));
+      }
+      _rows.forEach(_applyAgreed);
       return;
     }
     for (final l in lines) {
@@ -139,6 +164,7 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
     final pricesA = ref.watch(shipmentPricesProvider);
     final settingsA = ref.watch(settingsProvider);
     final expensesA = ref.watch(expensesProvider);
+    final agreedA = ref.watch(buyerPricesProvider);
     final truck = (movementsA.value ?? const <Movement>[])
         .where((m) => m.id == widget.truckId && m.kind == MovementKind.shipment)
         .firstOrNull;
@@ -148,6 +174,7 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
         !pricesA.hasValue ||
         !settingsA.hasValue ||
         !expensesA.hasValue ||
+        !agreedA.hasValue ||
         truck == null) {
       return Scaffold(
         appBar: AppBar(title: title),
@@ -160,7 +187,8 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
         body: const Center(child: Text(S.movementNotAllowed)),
       );
     }
-    if (!_initialized) _init(pricesA.requireValue[truck.id]);
+    _agreed = agreedA.requireValue[truck.buyerId] ?? const {};
+    if (!_initialized) _init(pricesA.requireValue[truck.id], truck);
 
     final buyer = buyersA.requireValue
         .where((b) => b.id == truck.buyerId)
@@ -233,7 +261,10 @@ class _TruckCompletionScreenState extends ConsumerState<TruckCompletionScreen> {
                         items: varieties,
                         labelOf: (v) => v,
                         value: _rows[i].variety,
-                        onChanged: (v) => setState(() => _rows[i].variety = v),
+                        onChanged: (v) => setState(() {
+                          _rows[i].variety = v;
+                          _applyAgreed(_rows[i]);
+                        }),
                       ),
                     ),
                     const SizedBox(width: 8),

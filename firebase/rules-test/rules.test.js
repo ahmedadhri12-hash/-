@@ -879,7 +879,7 @@ describe('staff, attendance, day rates and advances', () => {
     );
   });
 
-  test.each(['staffRates', 'advances'])('%s is owner only', async (col) => {
+  test.each(['staffRates', 'advances', 'buyerPrices'])('%s is owner only', async (col) => {
     await assertSucceeds(
       createVersioned(as(OWNER), col, 'x1', { amountMillimes: 1, staffId: 's1' }, OWNER),
     );

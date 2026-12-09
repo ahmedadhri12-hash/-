@@ -417,6 +417,44 @@ void main() {
     expect(find.text(S.owesMe), findsOneWidget);
     expect(find.text('0.000 د'), findsWidgets);
   });
+  testWidgets('a new sale gets one line per grade at the agreed prices', (
+    tester,
+  ) async {
+    final s = await _seeded();
+    final repo = repoFor(s.db);
+    await repo.setBuyerPrices(s.factory, {'صنف أول': 3200});
+    final id = await repo.addMovement(
+      Movement(
+        id: '',
+        kind: MovementKind.shipment,
+        date: DateTime.now(),
+        seasonId: 's1',
+        buyerId: s.factory,
+        boxCount: 100,
+        tareGrams: 2000,
+        grossGrams: 10350000,
+        truck: const Truck(plate: _plate),
+        varietyLines: const [
+          VarietyLine(variety: 'صنف أول', agencyNetGrams: 6000000),
+          VarietyLine(variety: 'مجبودة', agencyNetGrams: 4150000),
+        ],
+        createdBy: 'owner1',
+      ),
+    );
+    await pumpAt(tester, s.db, uid: 'owner1', location: '/truck/$id/complete');
+    String price(int i) => tester
+        .widget<TextField>(
+          find.descendant(
+            of: find.byKey(Key('linePrice$i')),
+            matching: find.byType(TextField),
+          ),
+        )
+        .controller!
+        .text;
+    expect(price(0), '3.2');
+    // No agreed price for مجبودة: left empty to type.
+    expect(price(1), '');
+  });
 }
 
 class _FailingRepo extends AgencyRepository {

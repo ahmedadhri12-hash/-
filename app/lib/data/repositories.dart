@@ -55,6 +55,7 @@ const _versioned = {
   Paths.staffRates,
   Paths.attendance,
   Paths.advances,
+  Paths.buyerPrices,
 };
 
 const _metaKeys = ['createdBy', 'createdAt', 'seasonId', 'status'];
@@ -192,6 +193,20 @@ class AgencyRepository {
   Stream<List<Attendance>> attendance() =>
       _list(Paths.attendance, Attendance.fromMap);
   Stream<List<Advance>> advances() => _list(Paths.advances, Advance.fromMap);
+
+  /// Agreed price per kg (millimes) by grade, by buyer id; owner only.
+  Stream<Map<String, Map<String, int>>> buyerPrices() =>
+      _col(Paths.buyerPrices).snapshots().map(
+        (s) => {
+          for (final d in s.docs)
+            if (d.data()['status'] != 'cancelled')
+              d.id: {
+                for (final l in (d.data()['lines'] as List?) ?? const [])
+                  (l as Map)['variety'] as String:
+                      (l['priceMillimesPerKg'] as int?) ?? 0,
+              },
+        },
+      );
 
   /// Day rate (millimes) by staff id; owner only.
   Stream<Map<String, int>> staffRates() => _col(Paths.staffRates)
@@ -651,6 +666,27 @@ class AgencyRepository {
     _create(b, Paths.buyers, ref.id, _stored(buyer.toMap()));
     _commit(b);
     return ref.id;
+  }
+
+  /// The grades [buyerId] takes, in the settings order the caller gives.
+  Future<void> setBuyerVarieties(String buyerId, List<String> varieties) =>
+      _amend(Paths.buyers, buyerId, {'varieties': varieties});
+
+  /// The agreed price per kg (millimes) of each grade for [buyerId]; owner
+  /// only, one doc per buyer (id = buyer id).
+  Future<void> setBuyerPrices(String buyerId, Map<String, int> prices) async {
+    final lines = [
+      for (final e in prices.entries)
+        if (e.value > 0) {'variety': e.key, 'priceMillimesPerKg': e.value},
+    ];
+    final cur = await _currentOrNull(Paths.buyerPrices, buyerId);
+    if (cur == null) {
+      final b = db.batch();
+      _create(b, Paths.buyerPrices, buyerId, {'lines': lines});
+      _commit(b);
+    } else {
+      await _amend(Paths.buyerPrices, buyerId, {'lines': lines});
+    }
   }
 
   Future<void> updateBuyer(Buyer buyer) => _amend(Paths.buyers, buyer.id, {
