@@ -238,6 +238,10 @@ class Movement {
   /// Delivery only: how many of [boxCount] are the agency's own boxes (the
   /// rest belong to the factory [buyerId]).
   final int ownBoxCount;
+
+  /// Delivery only: the buyer the dates are for, when it is not the box
+  /// owner (see [forBuyerId]).
+  final String? saleBuyerId;
   final int? tareGrams;
   final int? grossGrams;
   final String? variety;
@@ -263,6 +267,7 @@ class Movement {
     this.buyerId,
     required this.boxCount,
     this.ownBoxCount = 0,
+    this.saleBuyerId,
     this.tareGrams,
     this.grossGrams,
     this.variety,
@@ -276,6 +281,11 @@ class Movement {
   });
 
   bool get isCancelled => status == 'cancelled';
+
+  /// Delivery: whose goods these dates are — [saleBuyerId], else the box
+  /// owner factory (never the agency).
+  String? get forBuyerId =>
+      saleBuyerId ?? (buyerId == '_agency' ? null : buyerId);
 
   /// Null when gross/tare are absent or the stored data yields a negative net
   /// (forms validate with units.netGrams, which throws).
@@ -298,6 +308,7 @@ class Movement {
         buyerId: m['buyerId'] as String?,
         boxCount: m['boxCount'] as int,
         ownBoxCount: (m['ownBoxCount'] as int?) ?? 0,
+        saleBuyerId: m['saleBuyerId'] as String?,
         tareGrams: m['tareGrams'] as int?,
         grossGrams: m['grossGrams'] as int?,
         variety: m['variety'] as String?,
@@ -323,6 +334,7 @@ class Movement {
         'buyerId': buyerId,
         'boxCount': boxCount,
         'ownBoxCount': ownBoxCount,
+        'saleBuyerId': saleBuyerId,
         'tareGrams': tareGrams,
         'grossGrams': grossGrams,
         'variety': variety,
@@ -345,6 +357,7 @@ class Movement {
       other.buyerId == buyerId &&
       other.boxCount == boxCount &&
       other.ownBoxCount == ownBoxCount &&
+      other.saleBuyerId == saleBuyerId &&
       other.tareGrams == tareGrams &&
       other.grossGrams == grossGrams &&
       other.variety == variety &&
@@ -357,7 +370,7 @@ class Movement {
 
   @override
   int get hashCode => Object.hash(id, kind, date, seasonId, farmerId, buyerId, boxCount,
-      ownBoxCount, tareGrams, grossGrams, variety, truck, Object.hashAll(varietyLines ?? const []),
+      ownBoxCount, saleBuyerId, tareGrams, grossGrams, variety, truck, Object.hashAll(varietyLines ?? const []),
       note, status, createdBy, version);
 }
 

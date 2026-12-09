@@ -36,6 +36,9 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   final _price = TextEditingController();
   String? _farmerId;
   String? _factoryId;
+
+  /// Whose goods: null means the box owner [_factoryId].
+  String? _saleBuyerId;
   String? _variety;
   bool _varietyTouched = false;
   bool _initialized = false;
@@ -189,6 +192,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     if (existing != null) {
       _farmerId = existing.farmerId;
       _factoryId = existing.buyerId;
+      _saleBuyerId = existing.saleBuyerId;
       _variety = existing.variety;
       _boxes.text = '${existing.boxCount}';
       if (existing.ownBoxCount > 0) _ownBoxes.text = '${existing.ownBoxCount}';
@@ -257,6 +261,7 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
         seasonId: existing?.seasonId ?? repo.seasonId,
         farmerId: _farmerId,
         buyerId: _factoryId,
+        saleBuyerId: _saleBuyerId == _factoryId ? null : _saleBuyerId,
         boxCount: boxes,
         ownBoxCount: _ownBoxCount!,
         tareGrams: tare,
@@ -425,6 +430,17 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
                 _factoryId = b.id;
                 _factoryTouched = true;
               }),
+            ),
+            const SizedBox(height: 12),
+            PickerField<Buyer>(
+              key: const Key('saleBuyerPicker'),
+              label: S.saleBuyerField,
+              items: buyersA.requireValue,
+              labelOf: (b) => b.name,
+              value: buyersA.requireValue
+                  .where((b) => b.id == (_saleBuyerId ?? _factoryId))
+                  .firstOrNull,
+              onChanged: (b) => setState(() => _saleBuyerId = b.id),
             ),
             const SizedBox(height: 12),
             NumberField(

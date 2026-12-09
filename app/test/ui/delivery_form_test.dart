@@ -224,7 +224,13 @@ void main() {
       '2.5',
     );
     // Last used tare and factory are prefilled too.
-    expect(find.text('معمل الواحة'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('factoryPicker')),
+        matching: find.text('معمل الواحة'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('agreed grade prices: grade picked and price filled', (
@@ -271,6 +277,46 @@ void main() {
     );
     await _pick(tester, 'varietyPicker', 'مجبودة');
     expect(find.text('${S.agreedPriceShort} 1.500 د'), findsOneWidget);
+  });
+
+  testWidgets('the buyer defaults to the box owner and can be changed', (
+    tester,
+  ) async {
+    final (db, _) = await _seeded();
+    await repoFor(db).addBuyer(
+      const Buyer(id: '', type: BuyerType.person, name: 'حمدي التاجر'),
+    );
+    await pumpAt(tester, db, uid: 'worker1', location: '/delivery/new');
+    await _fillDelivery(tester);
+    // Box owner shown as the buyer by default.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('saleBuyerPicker')),
+        matching: find.text('معمل الواحة'),
+      ),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(const Key('saleBuyerPicker')));
+    await _pick(tester, 'saleBuyerPicker', 'حمدي التاجر');
+    await tester.ensureVisible(find.text(S.save));
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final hamdi =
+        (await db
+                .collection('buyers')
+                .where('name', isEqualTo: 'حمدي التاجر')
+                .get())
+            .docs
+            .single
+            .id;
+    final m =
+        (await db
+                .collection('movements')
+                .where('kind', isEqualTo: 'delivery')
+                .get())
+            .docs
+            .single;
+    expect(m['saleBuyerId'], hamdi);
   });
 
   testWidgets('save is blocked until farmer, factory and variety are set', (

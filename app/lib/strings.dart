@@ -318,6 +318,15 @@ class S {
   static const boxCountInvalid = 'عدد صحيح من 1 وفوق';
   static const priceInvalid = 'سوم غالط';
   static const priceShort = 'السوم';
+  static const saleBuyerField = 'المشتري (لشكون السلعة)';
+  static const buyerFarmersTitle = 'الفلاحة اللي شاركوا في سلعتو';
+  static const buyerFarmersNote =
+      'حسب الأقدمية: اللي جاب الأول يتخلّص الأول.';
+  static const buyerFarmersEmpty = 'حتى فلاح مازال.';
+  static const farmerPaid = 'خالص';
+  static const farmerUnpriced = 'مخطر بلا سوم';
+  static String leftToPay(String money) => 'باقي $money';
+  static String paidPart(String money) => 'خلّصتو $money';
   static const perKgUnit = 'د/كغ';
   static const farmerGradesTitle = 'الأصناف والسوم المتفق عليه';
   static const farmerGradesNote =

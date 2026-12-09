@@ -167,6 +167,60 @@ void main() {
     expect(find.byKey(const Key('boxSpec')), findsOneWidget);
   });
 
+  testWidgets(
+    'owner sees the farmers of the buyer, oldest first, paid or not',
+    (tester) async {
+      final (db, buyer) = await _seeded();
+      final repo = repoFor(db);
+      final ali = await repo.addFarmer(number: 3, name: 'علي');
+      final salem = await repo.addFarmer(number: 9, name: 'سالم');
+      Future<void> deliver(String farmer, int day) => repo.addMovement(
+        Movement(
+          id: '',
+          kind: MovementKind.delivery,
+          date: DateTime(2026, 12, day),
+          seasonId: 's1',
+          farmerId: farmer,
+          buyerId: buyer,
+          boxCount: 0,
+          tareGrams: 0,
+          grossGrams: 500000,
+          variety: 'صنف أول',
+          createdBy: 'owner1',
+        ),
+        price: const DeliveryPrice(movementId: '', buyPriceMillimesPerKg: 2000),
+      );
+      await deliver(salem, 4);
+      await deliver(ali, 2);
+      await repo.addPayment(
+        Payment(
+          id: '',
+          direction: PaymentDirection.toFarmer,
+          partyId: ali,
+          amountMillimes: 1000000,
+          date: DateTime(2026, 12, 8),
+          seasonId: 's1',
+        ),
+      );
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpAt(tester, db, uid: 'owner1', location: '/buyers/$buyer');
+      expect(find.byKey(const Key('buyerFarmers')), findsOneWidget);
+      final aliY = tester.getTopLeft(find.byKey(Key('buyerFarmer:$ali'))).dy;
+      final salemY = tester
+          .getTopLeft(find.byKey(Key('buyerFarmer:$salem')))
+          .dy;
+      expect(aliY, lessThan(salemY));
+      expect(find.byKey(Key('paid:$ali')), findsOneWidget);
+      expect(find.byKey(Key('left:$salem')), findsOneWidget);
+      expect(find.text(S.leftToPay('1.000.000 د')), findsNothing);
+
+      await pumpAt(tester, db, uid: 'worker1', location: '/buyers/$buyer');
+      expect(find.byKey(const Key('buyerFarmers')), findsNothing);
+    },
+  );
+
   testWidgets('owner edits a buyer', (tester) async {
     final (db, id) = await _seeded();
     await pumpAt(tester, db, uid: 'owner1', location: '/buyers/$id');

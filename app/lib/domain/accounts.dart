@@ -518,3 +518,66 @@ Map<String, int> sentGramsByVariety(
   }
   return out;
 }
+
+/// One farmer whose dates went to a buyer (see [buyerFarmers]).
+class BuyerFarmerLine {
+  BuyerFarmerLine(this.farmerId, this.firstDate);
+  final String farmerId;
+
+  /// His oldest delivery for this buyer: the order farmers are paid in.
+  final DateTime firstDate;
+  int netGrams = 0;
+  int valueMillimes = 0;
+
+  /// Part of [valueMillimes] covered by what he was paid.
+  int paidMillimes = 0;
+  int unpriced = 0;
+
+  int get leftMillimes => valueMillimes - paidMillimes;
+
+  /// Fully paid: every delivery priced and covered.
+  bool get isPaid => unpriced == 0 && valueMillimes > 0 && leftMillimes <= 0;
+}
+
+/// The farmers whose deliveries are for [buyerId] (see [Movement.forBuyerId]),
+/// oldest first. A farmer's payments cover his deliveries oldest first, over
+/// every buyer, so "paid" here means these deliveries are covered.
+List<BuyerFarmerLine> buyerFarmers(
+  String buyerId,
+  Iterable<Movement> movements,
+  Map<String, DeliveryPrice> prices,
+  Iterable<Payment> payments,
+) {
+  final deliveries =
+      [
+        for (final m in movements)
+          if (!m.isCancelled &&
+              m.kind == MovementKind.delivery &&
+              m.farmerId != null)
+            m,
+      ]..sort((a, b) {
+        final c = a.date.compareTo(b.date);
+        return c != 0 ? c : a.id.compareTo(b.id);
+      });
+  final paidLeft = <String, int>{};
+  for (final p in payments) {
+    if (p.isCancelled || p.direction != PaymentDirection.toFarmer) continue;
+    paidLeft[p.partyId] = (paidLeft[p.partyId] ?? 0) + p.amountMillimes;
+  }
+  final lines = <String, BuyerFarmerLine>{};
+  for (final m in deliveries) {
+    final f = m.farmerId!;
+    final value = _deliveryValue(m, prices);
+    final left = paidLeft[f] ?? 0;
+    final covered = value < left ? value : left;
+    paidLeft[f] = left - covered;
+    if (m.forBuyerId != buyerId) continue;
+    final l = lines.putIfAbsent(f, () => BuyerFarmerLine(f, m.date));
+    l.netGrams += m.netGrams ?? 0;
+    l.valueMillimes += value;
+    l.paidMillimes += covered;
+    if (!prices.containsKey(m.id)) l.unpriced++;
+  }
+  return lines.values.toList()
+    ..sort((a, b) => a.firstDate.compareTo(b.firstDate));
+}

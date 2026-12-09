@@ -125,6 +125,7 @@ class BuyerFileScreen extends ConsumerWidget {
           _GradesCard(buyer: buyer, isOwner: isOwner, movements: movements),
           _BoxesCard(buyer: buyer, isOwner: isOwner, movements: movements),
           ?boxPhotosSlot,
+          if (isOwner) _FarmersCard(buyerId: buyerId, movements: movements),
           if (isOwner)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -918,6 +919,127 @@ class _NeedLine extends StatelessWidget {
             backgroundColor: Colors.white,
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Owner only: farmers whose dates went to this buyer, oldest first, with
+/// kg, value and whether what they were paid covers it.
+class _FarmersCard extends ConsumerWidget {
+  const _FarmersCard({required this.buyerId, required this.movements});
+
+  final String buyerId;
+  final List<Movement> movements;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prices =
+        ref.watch(deliveryPricesProvider).value ??
+        const <String, DeliveryPrice>{};
+    final payments = ref.watch(paymentsProvider).value ?? const <Payment>[];
+    final farmers = {
+      for (final f in ref.watch(farmersProvider).value ?? const <Farmer>[])
+        f.id: f,
+    };
+    final lines = buyerFarmers(buyerId, movements, prices, payments);
+    const muted = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 13,
+      color: AppColors.muted,
+    );
+    return SectionCard(
+      key: const Key('buyerFarmers'),
+      title: S.buyerFarmersTitle,
+      children: [
+        if (lines.isEmpty)
+          const Text(S.buyerFarmersEmpty, style: muted)
+        else
+          const Text(S.buyerFarmersNote, style: muted),
+        for (final (i, l) in lines.indexed) ...[
+          if (i > 0) const Divider(height: 12),
+          InkWell(
+            key: Key('buyerFarmer:${l.farmerId}'),
+            onTap: () => context.push('/farmers/${l.farmerId}'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Text('${i + 1}.', style: muted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          switch (farmers[l.farmerId]) {
+                            final f? => S.farmerHeader(f.number, f.name),
+                            null => '—',
+                          },
+                          style: const TextStyle(
+                            fontFamily: appFontFamily,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          '${formatDayMonth(l.firstDate)} · '
+                          '${formatKg(l.netGrams)} · '
+                          '${formatMoney(l.valueMillimes)}',
+                          style: muted,
+                        ),
+                        if (l.unpriced > 0)
+                          const Text(
+                            S.farmerUnpriced,
+                            style: TextStyle(
+                              fontFamily: appFontFamily,
+                              fontSize: 13,
+                              color: AppColors.negative,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _status(l),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _status(BuyerFarmerLine l) {
+    if (l.isPaid) {
+      return Chip(
+        key: Key('paid:${l.farmerId}'),
+        avatar: const Icon(Icons.check, size: 16, color: AppColors.positive),
+        label: const Text(S.farmerPaid),
+        backgroundColor: AppColors.positive.withValues(alpha: 0.12),
+        side: BorderSide.none,
+      );
+    }
+    return Column(
+      key: Key('left:${l.farmerId}'),
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          S.leftToPay(formatMoney(l.leftMillimes)),
+          style: const TextStyle(
+            fontFamily: appFontFamily,
+            fontWeight: FontWeight.w600,
+            color: AppColors.negative,
+          ),
+        ),
+        if (l.paidMillimes > 0)
+          Text(
+            S.paidPart(formatMoney(l.paidMillimes)),
+            style: const TextStyle(
+              fontFamily: appFontFamily,
+              fontSize: 12,
+              color: AppColors.muted,
+            ),
+          ),
       ],
     );
   }
