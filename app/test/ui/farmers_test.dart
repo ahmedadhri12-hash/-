@@ -14,7 +14,11 @@ Future<FakeFirebaseFirestore> _seeded() async {
   final db = FakeFirebaseFirestore();
   await seedUsers(db);
   final repo = repoFor(db);
-  final f17 = await repo.addFarmer(number: 17, name: 'محمد بن علي', phone: '98123456');
+  final f17 = await repo.addFarmer(
+    number: 17,
+    name: 'محمد بن علي',
+    phone: '98123456',
+  );
   await repo.addFarmer(number: 170, name: 'سالم', phone: '');
   await repo.addFarmer(number: 5, name: 'علي', phone: '');
   final id = await repo.addMovement(
@@ -150,10 +154,7 @@ void main() {
     final db = await _seeded();
     await pumpAt(tester, db, uid: 'worker1', location: '/farmers/new');
     final fields = find.byType(TextFormField);
-    expect(
-      tester.widget<TextFormField>(fields.at(0)).controller!.text,
-      '171',
-    );
+    expect(tester.widget<TextFormField>(fields.at(0)).controller!.text, '171');
     await tester.enterText(fields.at(0), '17');
     await tester.enterText(fields.at(1), 'x');
     await tester.tap(find.text(S.save));
@@ -171,6 +172,78 @@ void main() {
     await tester.tap(find.text(S.save));
     await tester.pumpAndSettle();
     expect(find.text(S.farmerHeader(171, 'فلاح جديد')), findsWidgets);
+  });
+
+  testWidgets('new farmer with boxes from two owners records both lines', (
+    tester,
+  ) async {
+    final db = await _seeded();
+    await db.collection('buyers').doc('bW').set({
+      'type': 'factory',
+      'name': 'معمل الواحة',
+      'phone': '',
+      'address': '',
+      'version': 1,
+      'status': 'active',
+    });
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpAt(tester, db, uid: 'worker1', location: '/farmers/new');
+    await tester.enterText(find.byType(TextFormField).at(1), 'فلاح بصناديق');
+    // A count without an owner is refused.
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('lineCount:0')),
+        matching: find.byType(TextField),
+      ),
+      '30',
+    );
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.text(S.fieldRequired), findsOneWidget);
+    expect(find.text(S.farmerHeader(171, 'فلاح بصناديق')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('lineOwner:0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('معمل الواحة').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('addBoxLine')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('lineCount:1')),
+        matching: find.byType(TextField),
+      ),
+      '20',
+    );
+    await tester.tap(find.byKey(const Key('lineOwner:1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.agencyBoxes).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.text(S.farmerHeader(171, 'فلاح بصناديق')), findsWidgets);
+
+    final fid =
+        (await db.collection('farmers').where('number', isEqualTo: 171).get())
+            .docs
+            .single
+            .id;
+    final ms =
+        (await db
+                .collection('movements')
+                .where('farmerId', isEqualTo: fid)
+                .get())
+            .docs
+            .map((d) => d.data())
+            .toList();
+    expect(ms, hasLength(2));
+    expect(
+      {for (final m in ms) m['buyerId']: m['boxCount']},
+      {'bW': 30, '_agency': 20},
+    );
+    expect(ms.every((m) => m['kind'] == 'farmerBoxesOut'), isTrue);
   });
 
   testWidgets('call button launches tel: uri', (tester) async {
@@ -227,7 +300,12 @@ void main() {
   testWidgets('worker is redirected away from the edit route', (tester) async {
     final db = await _seeded();
     final id = await _id17(db);
-    final c = await pumpAt(tester, db, uid: 'worker1', location: '/farmers/$id/edit');
+    final c = await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/farmers/$id/edit',
+    );
     expect(c.read(routerProvider).routeInformationProvider.value.uri.path, '/');
     expect(find.text(S.editFarmer), findsNothing);
   });
@@ -241,9 +319,7 @@ void main() {
       db,
       uid: 'worker1',
       location: '/farmers/new',
-      overrides: [
-        repoProvider.overrideWith((ref) => _RacingRepo(db)),
-      ],
+      overrides: [repoProvider.overrideWith((ref) => _RacingRepo(db))],
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'سباق');
     await tester.tap(find.text(S.save));
@@ -251,7 +327,9 @@ void main() {
     expect(find.text(S.numberTaken), findsOneWidget);
     // Form is usable again after the failure.
     expect(
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, S.save)).onPressed,
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, S.save))
+          .onPressed,
       isNotNull,
     );
   });

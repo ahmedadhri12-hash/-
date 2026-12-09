@@ -306,6 +306,13 @@ class S {
   static const dayHoursInvalid = 'بين 1 و 24';
   static const ownBoxesLabel = 'عدد صناديق الوكالة (متاعي)';
   static const agencyBoxes = 'صناديق الوكالة';
+  static const boxesTakenTitle = 'الصناديق اللي هزهم';
+  static const boxesTakenNote =
+      'إختياري. كل سطر يتسجّل «صناديق للفلاح» بتاريخ اليوم.';
+  static const addOwnerLine = 'زيد معمل آخر';
+  static const lineCount = 'العدد';
+  static const boxCountInvalid = 'عدد صحيح من 1 وفوق';
+  static const remove = 'نحّي';
   static const agencyBoxesTotal = 'المجموع';
   static const agencyBoxesIn = 'في الوكالة';
   static const agencyBoxesLost = 'ضايعين';
