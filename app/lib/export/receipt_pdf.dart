@@ -90,7 +90,11 @@ Future<Uint8List> buildDeliveryReceipt({
     listWeighings: !table,
   );
   // The weighings go as a table right before the totals heading.
-  final rows = <Object>[...lines.skip(1)];
+  // The delivery number goes in the heading, big: «المخطر عدد 3».
+  final rows = <Object>[
+    for (final l in lines.skip(1))
+      if (l.$1 != S.receiptDelivery) l,
+  ];
   if (table) {
     final at = rows.indexOf((S.receiptTotal, ''));
     rows.insert(
@@ -120,9 +124,12 @@ Future<Uint8List> buildDeliveryReceipt({
   }
   return buildVoucherPdf(
     title: lines.first.$1,
-    subtitle: S.deliveryVoucher,
+    subtitle: deliveryIndex == null
+        ? S.deliveryVoucher
+        : '${S.deliveryVoucher} · ${S.deliveryNumberN(deliveryIndex)}',
     rows: rows,
     footer: S.receiptKeepNote,
+    signers: const [S.signAgency, S.signFarmer],
     paper: paper,
   );
 }

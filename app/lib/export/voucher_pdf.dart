@@ -1,13 +1,24 @@
 // Printable vouchers (بونو): a title, (label, value) rows and a footer note,
-// on A5 for a normal printer or on a receipt roll for a thermal printer.
+// on A5 or A4 (or two A5 copies on one A4 sheet) for a normal printer, or on
+// a receipt roll for a thermal printer. Each voucher ends with signatures.
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-/// A5 sheet, or the printable width of a 58 / 80 mm thermal roll.
-enum VoucherPaper { a5, roll58, roll80 }
+/// A5 or A4 sheet, two A5 copies side by side on an A4 sheet, or the
+/// printable width of a 58 / 80 mm thermal roll.
+enum VoucherPaper {
+  a5,
+  a4,
+  a5Twice,
+  roll58,
+  roll80;
+
+  /// A paper sheet (for a normal printer or a PDF), not a thermal roll.
+  bool get isSheet => this == a5 || this == a4 || this == a5Twice;
+}
 
 /// A table inside a voucher (one line per weighing, per box line ...). On a
 /// thermal roll, too narrow for columns, each line becomes a small section.
@@ -26,6 +37,18 @@ bool isVoucherHeading((String, String) r) =>
     r.$2.isEmpty && r != voucherDivider;
 
 PdfPageFormat _format(VoucherPaper p) => switch (p) {
+  VoucherPaper.a4 => PdfPageFormat.a4.copyWith(
+    marginLeft: 40,
+    marginRight: 40,
+    marginTop: 40,
+    marginBottom: 40,
+  ),
+  VoucherPaper.a5Twice => PdfPageFormat.a4.landscape.copyWith(
+    marginLeft: 20,
+    marginRight: 20,
+    marginTop: 20,
+    marginBottom: 20,
+  ),
   VoucherPaper.a5 => PdfPageFormat.a5.copyWith(
     marginLeft: 28,
     marginRight: 28,
@@ -46,13 +69,15 @@ PdfPageFormat _format(VoucherPaper p) => switch (p) {
 };
 
 /// [title] (agency name), [subtitle] (kind of voucher), the rows — each a
-/// (label, value) record or a [VoucherTable] — then [footer] and a space to
-/// sign. A5 runs onto more pages when long; a roll is as long as needed.
+/// (label, value) record or a [VoucherTable] — then [footer] and a space for
+/// each of [signers] to sign. A5 and A4 run onto more pages when long; two
+/// copies on A4 are shrunk to fit; a roll is as long as needed.
 Future<Uint8List> buildVoucherPdf({
   required String title,
   required String subtitle,
   required List<Object> rows,
   String? footer,
+  List<String> signers = const [],
   VoucherPaper paper = VoucherPaper.a5,
 }) async {
   final regular = pw.Font.ttf(
@@ -62,7 +87,7 @@ Future<Uint8List> buildVoucherPdf({
     await rootBundle.load('assets/fonts/Cairo-Bold.ttf'),
   );
   final small = paper == VoucherPaper.roll58;
-  final base = small ? 9.5 : 11.0;
+  final base = small ? 9.5 : (paper == VoucherPaper.a4 ? 12.5 : 11.0);
   final doc = pw.Document(
     theme: pw.ThemeData.withFont(base: regular, bold: bold),
   );
@@ -104,7 +129,7 @@ Future<Uint8List> buildVoucherPdf({
   List<pw.Widget> item(Object r) {
     if (r is (String, String)) return [row(r)];
     final t = r as VoucherTable;
-    if (paper != VoucherPaper.a5) {
+    if (!paper.isSheet) {
       return [
         for (final line in t.rows) ...[
           row(voucherDivider),
@@ -159,9 +184,86 @@ Future<Uint8List> buildVoucherPdf({
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(fontSize: base - 0.5),
       ),
-    pw.SizedBox(height: small ? 18 : 30),
+    if (signers.isEmpty)
+      pw.SizedBox(height: small ? 18 : 30)
+    else
+      pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 8),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            for (final s in signers)
+              pw.Expanded(
+                child: pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 4),
+                  child: pw.Column(
+                    children: [
+                      pw.Text(
+                        s,
+                        textAlign: pw.TextAlign.center,
+                        style: pw.TextStyle(
+                          fontSize: base - 1,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                      pw.SizedBox(height: small ? 28 : 44),
+                      pw.Divider(thickness: 0.6, height: 2),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    pw.SizedBox(height: small ? 12 : 6),
   ];
-  if (paper == VoucherPaper.a5) {
+  if (paper == VoucherPaper.a5Twice) {
+    final f = _format(paper);
+    const gap = 24.0;
+    final width = (f.availableWidth - gap) / 2;
+    // A5 is half of A4: each copy is laid out at its own width, then shrunk
+    // if it is too tall for the half sheet.
+    pw.Widget copy() => pw.SizedBox(
+      width: width,
+      height: f.availableHeight,
+      child: pw.FittedBox(
+        fit: pw.BoxFit.scaleDown,
+        alignment: pw.Alignment.topCenter,
+        child: pw.SizedBox(
+          width: width,
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            mainAxisSize: pw.MainAxisSize.min,
+            children: children,
+          ),
+        ),
+      ),
+    );
+    doc.addPage(
+      pw.Page(
+        pageFormat: f,
+        textDirection: pw.TextDirection.rtl,
+        build: (_) => pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            copy(),
+            pw.SizedBox(
+              width: gap,
+              height: f.availableHeight,
+              child: pw.Center(
+                child: pw.Container(
+                  width: 0.5,
+                  height: f.availableHeight,
+                  color: PdfColors.grey500,
+                ),
+              ),
+            ),
+            copy(),
+          ],
+        ),
+      ),
+    );
+  } else if (paper.isSheet) {
     doc.addPage(
       pw.MultiPage(
         pageFormat: _format(paper),

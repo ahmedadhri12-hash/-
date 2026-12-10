@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -35,7 +36,17 @@ abstract class VoucherPrinter {
   Future<bool> printThermal(String mac, Uint8List pdf);
   Future<SavedPrinter?> loadSaved();
   Future<void> save(SavedPrinter p);
+
+  /// The sheet size last chosen for a normal printer or a PDF.
+  Future<VoucherPaper> loadSheet();
+  Future<void> saveSheet(VoucherPaper p);
+
+  /// Puts [bytes] in the phone's Download folder; returns where it went.
+  Future<String> saveToDownloads(Uint8List bytes, String fileName);
 }
+
+/// Thrown by [VoucherPrinter.saveToDownloads] when storage is not allowed.
+class StorageDenied implements Exception {}
 
 class SystemVoucherPrinter implements VoucherPrinter {
   @override
@@ -96,13 +107,50 @@ class SystemVoucherPrinter implements VoucherPrinter {
   @override
   Future<void> save(SavedPrinter p) async =>
       (await _file()).writeAsString('${p.mac}\n${p.paper.name}\n${p.name}');
+
+  Future<File> _sheetFile() async => File(
+    '${(await getApplicationSupportDirectory()).path}/voucher_paper.txt',
+  );
+
+  @override
+  Future<VoucherPaper> loadSheet() async {
+    try {
+      final f = await _sheetFile();
+      if (!await f.exists()) return VoucherPaper.a5;
+      final p = VoucherPaper.values.byName((await f.readAsString()).trim());
+      return p.isSheet ? p : VoucherPaper.a5;
+    } catch (_) {
+      return VoucherPaper.a5;
+    }
+  }
+
+  @override
+  Future<void> saveSheet(VoucherPaper p) async =>
+      (await _sheetFile()).writeAsString(p.name);
+
+  static const _downloads = MethodChannel('tn.agency/downloads');
+
+  @override
+  Future<String> saveToDownloads(Uint8List bytes, String fileName) async {
+    try {
+      final path = await _downloads.invokeMethod<String>('save', {
+        'name': fileName,
+        'bytes': bytes,
+        'mime': pdfMime,
+      });
+      return path ?? 'Download/$fileName';
+    } on PlatformException catch (e) {
+      if (e.code == 'denied') throw StorageDenied();
+      rethrow;
+    }
+  }
 }
 
 final voucherPrinterProvider = Provider<VoucherPrinter>(
   (_) => SystemVoucherPrinter(),
 );
 
-enum _Way { normal, thermal, changeThermal, share }
+enum _Way { normal, thermal, changeThermal, share, download }
 
 void _say(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -118,41 +166,76 @@ Future<void> outputVoucher(
   final printer = ref.read(voucherPrinterProvider);
   final share = ref.read(shareFileProvider);
   final saved = await printer.loadSaved();
+  var sheet = await printer.loadSheet();
   if (!context.mounted) return;
   final way = await showModalBottomSheet<_Way>(
     context: context,
+    isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const ListTile(title: Text(S.printHowTitle)),
-          ListTile(
-            key: const Key('printNormal'),
-            leading: const Icon(Icons.print),
-            title: const Text(S.printNormal),
-            onTap: () => Navigator.of(ctx).pop(_Way.normal),
-          ),
-          ListTile(
-            key: const Key('printThermal'),
-            leading: const Icon(Icons.receipt_long),
-            title: const Text(S.printThermal),
-            subtitle: saved == null ? null : Text(saved.name),
-            onTap: () => Navigator.of(ctx).pop(_Way.thermal),
-          ),
-          if (saved != null)
-            ListTile(
-              key: const Key('changePrinter'),
-              leading: const Icon(Icons.bluetooth_searching),
-              title: const Text(S.changePrinter),
-              onTap: () => Navigator.of(ctx).pop(_Way.changeThermal),
+      child: StatefulBuilder(
+        builder: (ctx, setSheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text(S.printHowTitle)),
+            // The sheet size for a normal printer and the PDF; remembered.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text(S.sheetPaperTitle),
+                  for (final (p, label) in const [
+                    (VoucherPaper.a5, S.paperA5),
+                    (VoucherPaper.a4, S.paperA4),
+                    (VoucherPaper.a5Twice, S.paperA5Twice),
+                  ])
+                    ChoiceChip(
+                      key: Key('sheet:${p.name}'),
+                      label: Text(label),
+                      selected: sheet == p,
+                      onSelected: (_) {
+                        setSheet(() => sheet = p);
+                        printer.saveSheet(p);
+                      },
+                    ),
+                ],
+              ),
             ),
-          ListTile(
-            key: const Key('sharePdf'),
-            leading: const Icon(Icons.share),
-            title: const Text(S.shareAsPdf),
-            onTap: () => Navigator.of(ctx).pop(_Way.share),
-          ),
-        ],
+            ListTile(
+              key: const Key('printNormal'),
+              leading: const Icon(Icons.print),
+              title: const Text(S.printNormal),
+              onTap: () => Navigator.of(ctx).pop(_Way.normal),
+            ),
+            ListTile(
+              key: const Key('printThermal'),
+              leading: const Icon(Icons.receipt_long),
+              title: const Text(S.printThermal),
+              subtitle: saved == null ? null : Text(saved.name),
+              onTap: () => Navigator.of(ctx).pop(_Way.thermal),
+            ),
+            if (saved != null)
+              ListTile(
+                key: const Key('changePrinter'),
+                leading: const Icon(Icons.bluetooth_searching),
+                title: const Text(S.changePrinter),
+                onTap: () => Navigator.of(ctx).pop(_Way.changeThermal),
+              ),
+            ListTile(
+              key: const Key('sharePdf'),
+              leading: const Icon(Icons.share),
+              title: const Text(S.shareAsPdf),
+              onTap: () => Navigator.of(ctx).pop(_Way.share),
+            ),
+            ListTile(
+              key: const Key('saveDownload'),
+              leading: const Icon(Icons.download),
+              title: const Text(S.saveToDownload),
+              onTap: () => Navigator.of(ctx).pop(_Way.download),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -160,13 +243,19 @@ Future<void> outputVoucher(
   try {
     switch (way) {
       case _Way.normal:
-        await printer.printPdf(await build(VoucherPaper.a5), fileName);
+        await printer.printPdf(await build(sheet), fileName);
       case _Way.share:
         await share(
-          bytes: await build(VoucherPaper.a5),
+          bytes: await build(sheet),
           fileName: fileName,
           mimeType: pdfMime,
         );
+      case _Way.download:
+        final path = await printer.saveToDownloads(
+          await build(sheet),
+          fileName,
+        );
+        if (context.mounted) _say(context, S.savedTo(path));
       case _Way.thermal || _Way.changeThermal:
         await _thermal(
           context,
@@ -175,6 +264,8 @@ Future<void> outputVoucher(
           build,
         );
     }
+  } on StorageDenied {
+    if (context.mounted) _say(context, S.storageDenied);
   } catch (e) {
     if (context.mounted) {
       _say(context, S.exportFailed(describeWriteError(e)));

@@ -80,7 +80,10 @@ void main() {
       db,
       uid: 'worker1',
       location: '/farmers/$farmerId',
-      overrides: [shareFileProvider.overrideWithValue(shared.call)],
+      overrides: [
+        shareFileProvider.overrideWithValue(shared.call),
+        voucherPrinterProvider.overrideWithValue(_FakePrinter()),
+      ],
     );
     expect(find.byIcon(Icons.table_chart), findsNothing);
     await tester.tap(find.byIcon(Icons.more_vert).first);
@@ -88,7 +91,10 @@ void main() {
     expect(find.text(S.historyAction), findsNothing);
     await tester.tap(find.text(S.shareReceipt));
     await tester.pump();
-    await _until(tester, () => find.byKey(const Key('sharePdf')).evaluate().isNotEmpty);
+    await _until(
+      tester,
+      () => find.byKey(const Key('sharePdf')).evaluate().isNotEmpty,
+    );
     expect(find.text(S.receiptWithPrice), findsNothing);
     await tester.tap(find.byKey(const Key('sharePdf')));
     await tester.pump();
@@ -108,7 +114,10 @@ void main() {
       db,
       uid: 'owner1',
       location: '/farmers/$farmerId',
-      overrides: [shareFileProvider.overrideWithValue(shared.call)],
+      overrides: [
+        shareFileProvider.overrideWithValue(shared.call),
+        voucherPrinterProvider.overrideWithValue(_FakePrinter()),
+      ],
     );
     await tester.tap(find.byIcon(Icons.more_vert).first);
     await tester.pumpAndSettle();
@@ -118,12 +127,61 @@ void main() {
     expect(find.text(S.receiptWithoutPrice), findsOneWidget);
     await tester.tap(find.text(S.receiptWithoutPrice));
     await tester.pump();
-    await _until(tester, () => find.byKey(const Key('sharePdf')).evaluate().isNotEmpty);
+    await _until(
+      tester,
+      () => find.byKey(const Key('sharePdf')).evaluate().isNotEmpty,
+    );
     await tester.tap(find.byKey(const Key('sharePdf')));
     await tester.pump();
     await _until(tester, () => shared.count > 0);
     expect(shared.count, 1);
     expect(shared.mime, pdfMime);
+  });
+
+  testWidgets('paper size is remembered; the PDF can be kept in Download', (
+    tester,
+  ) async {
+    final (db, farmerId, _) = await _seeded();
+    final printer = _FakePrinter();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/farmers/$farmerId',
+      overrides: [voucherPrinterProvider.overrideWithValue(printer)],
+    );
+    Future<void> open() async {
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.shareReceipt));
+      await tester.pump();
+      await _until(
+        tester,
+        () => find.byKey(const Key('saveDownload')).evaluate().isNotEmpty,
+      );
+    }
+
+    await open();
+    await tester.tap(find.byKey(const Key('sheet:a5Twice')));
+    await tester.pump();
+    expect(printer.sheet, VoucherPaper.a5Twice);
+    await tester.tap(find.byKey(const Key('saveDownload')));
+    await tester.pump();
+    await _until(tester, () => printer.downloaded.isNotEmpty);
+    expect(printer.downloaded.single.$1, endsWith('.pdf'));
+    expect(
+      String.fromCharCodes(printer.downloaded.single.$2.sublist(0, 5)),
+      '%PDF-',
+    );
+    expect(find.textContaining('Download/'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await open();
+    final chip = tester.widget<ChoiceChip>(
+      find.byKey(const Key('sheet:a5Twice')),
+    );
+    expect(chip.selected, isTrue);
   });
 
   testWidgets('thermal: pick the paired printer and paper once, then print', (
@@ -161,9 +219,16 @@ void main() {
     await tester.tap(find.byKey(const Key('paper58')));
     await tester.pump();
     await _until(tester, () => printer.printed.isNotEmpty);
-    expect(printer.saved, (name: 'طابعة', mac: 'AA', paper: VoucherPaper.roll58));
+    expect(printer.saved, (
+      name: 'طابعة',
+      mac: 'AA',
+      paper: VoucherPaper.roll58,
+    ));
     expect(printer.printed.single.$1, 'AA');
-    expect(String.fromCharCodes(printer.printed.single.$2.sublist(0, 5)), '%PDF-');
+    expect(
+      String.fromCharCodes(printer.printed.single.$2.sublist(0, 5)),
+      '%PDF-',
+    );
     expect(find.text(S.printed), findsOneWidget);
 
     // Next time it goes straight to the saved printer.
@@ -215,7 +280,10 @@ void main() {
       db,
       uid: 'owner1',
       location: '/money/expenses',
-      overrides: [shareFileProvider.overrideWithValue(shared.call)],
+      overrides: [
+        shareFileProvider.overrideWithValue(shared.call),
+        voucherPrinterProvider.overrideWithValue(_FakePrinter()),
+      ],
     );
     await tester.tap(find.byIcon(Icons.table_chart));
     await _until(tester, () => shared.count > 0);
@@ -267,7 +335,10 @@ void main() {
       db,
       uid: 'owner1',
       location: '/buyers/$id',
-      overrides: [shareFileProvider.overrideWithValue(shared.call)],
+      overrides: [
+        shareFileProvider.overrideWithValue(shared.call),
+        voucherPrinterProvider.overrideWithValue(_FakePrinter()),
+      ],
     );
     await tester.tap(find.byIcon(Icons.table_chart));
     await _until(tester, () => shared.count > 0);
@@ -300,6 +371,18 @@ void main() {
 
 class _FakePrinter implements VoucherPrinter {
   SavedPrinter? saved;
+  VoucherPaper sheet = VoucherPaper.a5;
+  final downloaded = <(String, Uint8List)>[];
+  @override
+  Future<VoucherPaper> loadSheet() async => sheet;
+  @override
+  Future<void> saveSheet(VoucherPaper p) async => sheet = p;
+  @override
+  Future<String> saveToDownloads(Uint8List bytes, String fileName) async {
+    downloaded.add((fileName, bytes));
+    return 'Download/$fileName';
+  }
+
   final printed = <(String, Uint8List)>[];
   @override
   Future<void> printPdf(Uint8List pdf, String name) async {}
