@@ -124,8 +124,18 @@ void main() {
       grossGrams: 730000,
       variety: 'صنف أول',
       weighings: const [
-        Weighing(boxCount: 10, tareGrams: 2000, grossGrams: 520000, variety: 'صنف أول'),
-        Weighing(boxCount: 5, tareGrams: 2000, grossGrams: 210000, variety: 'مجبودة'),
+        Weighing(
+          boxCount: 10,
+          tareGrams: 2000,
+          grossGrams: 520000,
+          variety: 'صنف أول',
+        ),
+        Weighing(
+          boxCount: 5,
+          tareGrams: 2000,
+          grossGrams: 210000,
+          variety: 'مجبودة',
+        ),
       ],
       createdBy: 'u1',
     );
@@ -179,5 +189,19 @@ void main() {
     expect(b.sublist(2, 12), [0x1D, 0x76, 0x30, 0, 2, 0, 1, 0, 0x80, 0x00]);
     expect(b.sublist(12, 22), [0x1D, 0x76, 0x30, 0, 2, 0, 1, 0, 0x80, 0x00]);
     expect(b.sublist(22), [0x1B, 0x64, 0x04]);
+  });
+
+  test('without a delivery price, the prices agreed with the farmer', () {
+    const f = Farmer(
+      id: 'f1',
+      number: 12,
+      name: 'علي',
+      phone: '',
+      agreedPrices: {'صنف أول': 3000},
+    );
+    final t = _text(receiptLines(f: f, m: _delivery(), includeMoney: true));
+    // 120 - 10 × 2 = 100 كغ at 3 د
+    expect(t, contains('${S.receiptPriceOf('صنف أول')} 3.000'));
+    expect(t, contains('${S.receiptTotalMoney} 300.000'));
   });
 }

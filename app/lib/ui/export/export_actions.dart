@@ -90,8 +90,10 @@ Future<bool?> _askIncludeMoney(BuildContext context) => showDialog<bool>(
   ),
 );
 
-/// Receipt PDF of one delivery, shared via the OS share sheet. A worker's
-/// receipt never carries money (and the price is not even read).
+/// Receipt PDF of one delivery, printed or shared. With money, the owner's
+/// voucher uses the delivery's prices; a worker (who cannot read them) gets
+/// the prices agreed with the farmer. The choice is not asked when there is
+/// no price to show.
 Future<void> shareDeliveryReceipt(
   BuildContext context,
   WidgetRef ref,
@@ -102,13 +104,15 @@ Future<void> shareDeliveryReceipt(
   final farmer = farmers.where((f) => f.id == m.farmerId).firstOrNull;
   if (farmer == null) return;
   var includeMoney = false;
-  if (isOwner) {
+  if (isOwner || farmer.agreedPrices.values.any((p) => p > 0)) {
     final choice = await _askIncludeMoney(context);
     if (choice == null || !context.mounted) return;
     includeMoney = choice;
   }
   try {
-    final prices = includeMoney ? ref.read(deliveryPricesProvider).value : null;
+    final prices = includeMoney && isOwner
+        ? ref.read(deliveryPricesProvider).value
+        : null;
     final price = prices == null ? null : prices[m.id];
     final all = [
       for (final x in ref.read(movementsProvider).value ?? const <Movement>[])

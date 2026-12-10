@@ -32,11 +32,18 @@ class _Shared {
   }
 }
 
-Future<(FakeFirebaseFirestore, String, String)> _seeded() async {
+Future<(FakeFirebaseFirestore, String, String)> _seeded({
+  Map<String, int> agreed = const {},
+}) async {
   final db = FakeFirebaseFirestore();
   await seedUsers(db);
   final repo = repoFor(db);
-  final farmerId = await repo.addFarmer(number: 17, name: 'محمد', phone: '');
+  final farmerId = await repo.addFarmer(
+    number: 17,
+    name: 'محمد',
+    phone: '',
+    agreedPrices: agreed,
+  );
   final buyerId = await repo.addBuyer(
     const Buyer(id: '', type: BuyerType.factory, name: 'معمل الواحة'),
   );
@@ -101,6 +108,38 @@ void main() {
     await _until(tester, () => shared.count > 0);
     expect(shared.mime, pdfMime);
     expect(shared.fileName, endsWith('.pdf'));
+    expect(String.fromCharCodes(shared.bytes!.sublist(0, 5)), '%PDF-');
+  });
+
+  testWidgets('worker may print the farmer\'s agreed prices on the voucher', (
+    tester,
+  ) async {
+    final (db, farmerId, _) = await _seeded(agreed: {'صنف أول': 3000});
+    final shared = _Shared();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/farmers/$farmerId',
+      overrides: [
+        shareFileProvider.overrideWithValue(shared.call),
+        voucherPrinterProvider.overrideWithValue(_FakePrinter()),
+      ],
+    );
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.shareReceipt));
+    await tester.pumpAndSettle();
+    expect(find.text(S.receiptWithPrice), findsOneWidget);
+    await tester.tap(find.text(S.receiptWithPrice));
+    await tester.pump();
+    await _until(
+      tester,
+      () => find.byKey(const Key('sharePdf')).evaluate().isNotEmpty,
+    );
+    await tester.tap(find.byKey(const Key('sharePdf')));
+    await tester.pump();
+    await _until(tester, () => shared.count > 0);
     expect(String.fromCharCodes(shared.bytes!.sublist(0, 5)), '%PDF-');
   });
 
