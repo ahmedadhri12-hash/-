@@ -7,6 +7,7 @@ import 'data/providers.dart';
 import 'domain/models.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'ui/export/export_screen.dart';
 import 'ui/auth/login_screen.dart';
 import 'ui/auth/owner_setup_screen.dart';
 import 'ui/boxes/boxes_screen.dart';
@@ -283,6 +284,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             MovementHistoryScreen(movementId: st.pathParameters['id']!),
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      GoRoute(path: '/export', builder: (_, _) => const ExportScreen()),
     ],
   );
   ref.onDispose(router.dispose);

@@ -1,6 +1,8 @@
 // UI glue for receipts and Excel exports: asks (owner) whether the receipt
 // carries the price, builds the file locally and hands it to the share sheet.
 // Failures show a SnackBar in the same style as write failures.
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,7 @@ import '../../domain/models.dart';
 import '../../export/excel_export.dart';
 import '../../export/movement_vouchers.dart';
 import '../../export/receipt_pdf.dart';
+import '../../export/report_pdf.dart';
 import '../../export/share_file.dart';
 import '../../strings.dart';
 import 'print_actions.dart';
@@ -331,6 +334,55 @@ Future<void> exportSeasonExcel(BuildContext context, WidgetRef ref) async {
   } catch (e) {
     if (context.mounted) _fail(context, e);
   }
+}
+
+/// The full export the owner asked for: the season workbook (as it always
+/// was, expenses limited to [range]) or the summary report PDF over [range].
+/// Returns the file's bytes and name.
+Future<(Uint8List, String)> buildFullExport(
+  WidgetRef ref, {
+  required bool pdf,
+  required DateRange range,
+}) async {
+  final season = ref.read(activeSeasonProvider).value?.name ?? 'season';
+  final farmers = ref.read(farmersProvider).requireValue;
+  final buyers = ref.read(buyersProvider).requireValue;
+  final movements = ref.read(movementsProvider).requireValue;
+  final deliveryPrices = ref.read(deliveryPricesProvider).requireValue;
+  final shipmentPrices = ref.read(shipmentPricesProvider).requireValue;
+  final payments = ref.read(paymentsProvider).requireValue;
+  final expenses = ref.read(expensesProvider).requireValue;
+  if (!pdf) {
+    final bytes = await exportSeason(
+      farmers: farmers,
+      buyers: buyers,
+      movements: movements,
+      deliveryPrices: deliveryPrices,
+      shipmentPrices: shipmentPrices,
+      payments: payments,
+      expenses: [
+        for (final e in expenses)
+          if (range.contains(e.date)) e,
+      ],
+    );
+    return (bytes, safeFileName('$season.xlsx'));
+  }
+  final bytes = await buildReportPdf(
+    agencyName: agencyNameOf(ref.read(sessionProvider).settings),
+    seasonName: season,
+    range: range,
+    content: reportContent(
+      farmers: farmers,
+      buyers: buyers,
+      movements: movements,
+      deliveryPrices: deliveryPrices,
+      shipmentPrices: shipmentPrices,
+      payments: payments,
+      expenses: expenses,
+      range: range,
+    ),
+  );
+  return (bytes, safeFileName('$season-report.pdf'));
 }
 
 /// App-bar button for the owner-only Excel exports; disabled until every one

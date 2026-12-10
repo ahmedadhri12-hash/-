@@ -42,7 +42,11 @@ abstract class VoucherPrinter {
   Future<void> saveSheet(VoucherPaper p);
 
   /// Puts [bytes] in the phone's Download folder; returns where it went.
-  Future<String> saveToDownloads(Uint8List bytes, String fileName);
+  Future<String> saveToDownloads(
+    Uint8List bytes,
+    String fileName, {
+    String mime = pdfMime,
+  });
 }
 
 /// Thrown by [VoucherPrinter.saveToDownloads] when storage is not allowed.
@@ -131,12 +135,16 @@ class SystemVoucherPrinter implements VoucherPrinter {
   static const _downloads = MethodChannel('tn.agency/downloads');
 
   @override
-  Future<String> saveToDownloads(Uint8List bytes, String fileName) async {
+  Future<String> saveToDownloads(
+    Uint8List bytes,
+    String fileName, {
+    String mime = pdfMime,
+  }) async {
     try {
       final path = await _downloads.invokeMethod<String>('save', {
         'name': fileName,
         'bytes': bytes,
-        'mime': pdfMime,
+        'mime': mime,
       });
       return path ?? 'Download/$fileName';
     } on PlatformException catch (e) {

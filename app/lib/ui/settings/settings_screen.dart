@@ -7,7 +7,9 @@ import '../../data/providers.dart';
 import '../../domain/models.dart';
 import '../../strings.dart';
 import '../../theme.dart';
-import '../export/export_actions.dart';
+
+import 'package:go_router/go_router.dart';
+
 import '../format.dart';
 import '../founder_credit.dart';
 import '../widgets/date_field.dart';
@@ -147,11 +149,10 @@ class _SeasonSection extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              icon: const Icon(Icons.table_chart),
-              label: const Text(S.exportExcel),
-              onPressed: exportReady(ref, seasonExportSources)
-                  ? () => exportSeasonExcel(context, ref)
-                  : null,
+              key: const Key('fullExport'),
+              icon: const Icon(Icons.download),
+              label: const Text(S.fullExport),
+              onPressed: () => context.push('/export'),
             ),
           ],
         ),

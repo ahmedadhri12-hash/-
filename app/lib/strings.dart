@@ -469,6 +469,26 @@ class S {
   static const truckSignerTitle = 'شكون يمضي مع صاحب الوكالة؟';
   static const noGrade = 'بلا صنف';
   static const exportExcel = 'تصدير Excel';
+  static const fullExport = 'تصدير كامل';
+  static const exportFormat = 'نوع الملف';
+  static const exportPdfReport = 'تقرير PDF';
+  static const exportPeriod = 'المدّة';
+  static const wholeSeason = 'الموسم الكل';
+  static const fromToDates = 'من تاريخ لتاريخ';
+  static const fromDate = 'من';
+  static const toDate = 'لين';
+  static const shareFile = 'بعث';
+  static const saveExcelToDownload = 'حفظ Excel في Download';
+  static const reportTitle = 'تقرير';
+  static String reportPeriod(String from, String to) => 'من $from لين $to';
+  static const reportSummary = 'الملخّص';
+  static const reportBalancesNote =
+      'الحسابات (يسالني / نسالو) هي اللي وصلنالها لين آخر المدّة.';
+  static const datesInKg = 'التمر اللي دخل';
+  static const datesOutKg = 'التمر اللي خرج';
+  static const boxesWithFarmers = 'صناديق عند الفلاحة';
+  static const boxesEmptyInAgency = 'صناديق فارغة في الوكالة';
+  static const reportNoRows = 'ما فما شي';
   static const exportLoading = 'المعطيات مازالت تتحمّل، استنّى شوية';
   static String exportFailed(String reason) => 'ما تصدّرش: $reason';
   static const sheetAccount = 'الحساب';

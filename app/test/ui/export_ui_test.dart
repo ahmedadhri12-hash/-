@@ -329,6 +329,58 @@ void main() {
     expect(shared.mime, xlsxMime);
   });
 
+  testWidgets('full export: Excel to send, PDF report to Download', (
+    tester,
+  ) async {
+    final (db, _, _) = await _seeded();
+    final shared = _Shared();
+    final printer = _FakePrinter();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/export',
+      overrides: [
+        shareFileProvider.overrideWithValue(shared.call),
+        voucherPrinterProvider.overrideWithValue(printer),
+      ],
+    );
+    await _until(
+      tester,
+      () =>
+          tester
+              .widget<OutlinedButton>(find.byKey(const Key('exportShare')))
+              .onPressed !=
+          null,
+    );
+    await tester.tap(find.byKey(const Key('exportShare')));
+    await tester.pump();
+    await _until(tester, () => shared.count > 0);
+    expect(shared.mime, xlsxMime);
+    expect(shared.fileName, endsWith('.xlsx'));
+
+    await tester.tap(find.text(S.exportPdfReport));
+    await tester.pump();
+    await tester.tap(find.text(S.fromToDates));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('exportFrom')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('exportDownload')));
+    await tester.pump();
+    await _until(tester, () => printer.downloaded.isNotEmpty);
+    expect(printer.downloaded.single.$1, endsWith('.pdf'));
+    expect(
+      String.fromCharCodes(printer.downloaded.single.$2.sublist(0, 5)),
+      '%PDF-',
+    );
+  });
+
+  testWidgets('a worker cannot open the full export', (tester) async {
+    final (db, _, _) = await _seeded();
+    await pumpAt(tester, db, uid: 'worker1', location: '/export');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('exportShare')), findsNothing);
+  });
+
   testWidgets('a failing share shows an error SnackBar', (tester) async {
     final (db, farmerId, _) = await _seeded();
     var attempted = false;
@@ -417,7 +469,11 @@ class _FakePrinter implements VoucherPrinter {
   @override
   Future<void> saveSheet(VoucherPaper p) async => sheet = p;
   @override
-  Future<String> saveToDownloads(Uint8List bytes, String fileName) async {
+  Future<String> saveToDownloads(
+    Uint8List bytes,
+    String fileName, {
+    String mime = pdfMime,
+  }) async {
     downloaded.add((fileName, bytes));
     return 'Download/$fileName';
   }
