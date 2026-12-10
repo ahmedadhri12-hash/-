@@ -8,6 +8,8 @@ import 'package:date_agency/export/share_file.dart';
 import 'package:date_agency/strings.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:date_agency/export/voucher_pdf.dart';
+import 'package:date_agency/ui/export/print_actions.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ui_harness.dart';
@@ -86,8 +88,11 @@ void main() {
     expect(find.text(S.historyAction), findsNothing);
     await tester.tap(find.text(S.shareReceipt));
     await tester.pump();
-    await _until(tester, () => shared.count > 0);
+    await _until(tester, () => find.byKey(const Key('sharePdf')).evaluate().isNotEmpty);
     expect(find.text(S.receiptWithPrice), findsNothing);
+    await tester.tap(find.byKey(const Key('sharePdf')));
+    await tester.pump();
+    await _until(tester, () => shared.count > 0);
     expect(shared.mime, pdfMime);
     expect(shared.fileName, endsWith('.pdf'));
     expect(String.fromCharCodes(shared.bytes!.sublist(0, 5)), '%PDF-');
@@ -113,9 +118,60 @@ void main() {
     expect(find.text(S.receiptWithoutPrice), findsOneWidget);
     await tester.tap(find.text(S.receiptWithoutPrice));
     await tester.pump();
+    await _until(tester, () => find.byKey(const Key('sharePdf')).evaluate().isNotEmpty);
+    await tester.tap(find.byKey(const Key('sharePdf')));
+    await tester.pump();
     await _until(tester, () => shared.count > 0);
     expect(shared.count, 1);
     expect(shared.mime, pdfMime);
+  });
+
+  testWidgets('thermal: pick the paired printer and paper once, then print', (
+    tester,
+  ) async {
+    final (db, farmerId, _) = await _seeded();
+    final printer = _FakePrinter();
+    await pumpAt(
+      tester,
+      db,
+      uid: 'worker1',
+      location: '/farmers/$farmerId',
+      overrides: [voucherPrinterProvider.overrideWithValue(printer)],
+    );
+    Future<void> open() async {
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.shareReceipt));
+      await tester.pump();
+      await _until(
+        tester,
+        () => find.byKey(const Key('printThermal')).evaluate().isNotEmpty,
+      );
+      await tester.tap(find.byKey(const Key('printThermal')));
+      await tester.pump();
+    }
+
+    await open();
+    await _until(
+      tester,
+      () => find.byKey(const Key('printer:AA')).evaluate().isNotEmpty,
+    );
+    await tester.tap(find.byKey(const Key('printer:AA')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paper58')));
+    await tester.pump();
+    await _until(tester, () => printer.printed.isNotEmpty);
+    expect(printer.saved, (name: 'طابعة', mac: 'AA', paper: VoucherPaper.roll58));
+    expect(printer.printed.single.$1, 'AA');
+    expect(String.fromCharCodes(printer.printed.single.$2.sublist(0, 5)), '%PDF-');
+    expect(find.text(S.printed), findsOneWidget);
+
+    // Next time it goes straight to the saved printer.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await open();
+    await _until(tester, () => printer.printed.length == 2);
+    expect(find.byKey(const Key('paper58')), findsNothing);
   });
 
   testWidgets('owner exports farmer and buyer accounts to xlsx', (
@@ -240,4 +296,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(shared.count, 0);
   });
+}
+
+class _FakePrinter implements VoucherPrinter {
+  SavedPrinter? saved;
+  final printed = <(String, Uint8List)>[];
+  @override
+  Future<void> printPdf(Uint8List pdf, String name) async {}
+  @override
+  Future<bool> bluetoothAllowed() async => true;
+  @override
+  Future<bool> bluetoothOn() async => true;
+  @override
+  Future<List<PairedPrinter>> paired() async => [(name: 'طابعة', mac: 'AA')];
+  @override
+  Future<bool> printThermal(String mac, Uint8List pdf) async {
+    printed.add((mac, pdf));
+    return true;
+  }
+
+  @override
+  Future<SavedPrinter?> loadSaved() async => saved;
+  @override
+  Future<void> save(SavedPrinter p) async => saved = p;
 }

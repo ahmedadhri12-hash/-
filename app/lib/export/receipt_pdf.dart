@@ -1,22 +1,21 @@
-// WhatsApp receipt for one delivery (مخطر): an A6 RTL PDF in Cairo. The text is
+// Voucher for one delivery (بونو مخطر): an RTL PDF in Cairo, printed or
+// shared on WhatsApp. The text is
 // produced by the pure [receiptLines] so it can be tested without parsing PDF
 // content streams.
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-
 import '../domain/models.dart';
 import '../domain/units.dart';
 import '../strings.dart';
+import 'voucher_pdf.dart';
 
 String _fullDate(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 /// (label, value) rows of the receipt. The first row is the agency name as a
 /// title (empty value). Price and value appear only when [includeMoney] and a
-/// price exists; a cancelled movement is tagged ملغي.
+/// price exists; a cancelled movement is tagged ملغي. A delivery weighed in
+/// batches lists each weighing, then the totals.
 List<(String, String)> receiptLines({
   required Farmer f,
   required Movement m,
@@ -24,8 +23,12 @@ List<(String, String)> receiptLines({
   required bool includeMoney,
   String agencyName = S.appTitle,
   int? deliveryIndex,
+  bool listWeighings = true,
 }) {
   final net = m.netGrams;
+  final ws = m.weighings ?? const <Weighing>[];
+  final money = includeMoney && price != null;
+  final value = money ? price.valueOf(m) : null;
   return [
     (agencyName, ''),
     if (m.isCancelled) (S.receiptStatus, S.cancelledTag),
@@ -33,28 +36,39 @@ List<(String, String)> receiptLines({
     (S.farmerNumber, '${f.number}'),
     (S.name, f.name),
     (S.dateField, _fullDate(m.date)),
-    (S.receiptBoxes, '${m.boxCount}'),
-    if (m.grossGrams != null) (S.receiptGross, formatKg(m.grossGrams!)),
-    if (m.tareGrams != null) (S.receiptTare, formatKg(m.tareGrams!)),
-    if (net != null) (S.receiptNet, formatKg(net)),
-    if (m.variety != null && m.variety!.isNotEmpty)
-      (S.receiptVariety, m.variety!),
-    if (includeMoney && price != null) ...[
-      (S.receiptPrice, formatMoney(price.buyPriceMillimesPerKg)),
-      if (net != null)
-        (
-          S.receiptValue,
-          formatMoney(
-            valueMillimes(
-              grams: net,
-              priceMillimesPerKg: price.buyPriceMillimesPerKg,
-            ),
-          ),
-        ),
+    if (ws.length > 1) ...[
+      for (var i = 0; listWeighings && i < ws.length; i++) ...[
+        voucherDivider,
+        ('${S.weighingN(i + 1)} · ${ws[i].variety}', ''),
+        (S.receiptBoxes, '${ws[i].boxCount}'),
+        (S.receiptGross, formatKg(ws[i].grossGrams)),
+        (S.receiptTare, formatKg(ws[i].tareGrams)),
+        if (ws[i].netGrams != null) (S.receiptNet, formatKg(ws[i].netGrams!)),
+      ],
+      voucherDivider,
+      (S.receiptTotal, ''),
+      (S.receiptBoxes, '${m.boxCount}'),
+      if (m.grossGrams != null) (S.receiptGross, formatKg(m.grossGrams!)),
+      if (net != null) (S.receiptNet, formatKg(net)),
+      for (final e in m.netByVariety().entries)
+        ('${S.receiptNet} ${e.key}', formatKg(e.value)),
+      if (money)
+        for (final v in m.varieties)
+          (S.receiptVarietyPrice(v), formatMoney(price.priceFor(v))),
+    ] else ...[
+      (S.receiptBoxes, '${m.boxCount}'),
+      if (m.grossGrams != null) (S.receiptGross, formatKg(m.grossGrams!)),
+      if (m.tareGrams != null) (S.receiptTare, formatKg(m.tareGrams!)),
+      if (net != null) (S.receiptNet, formatKg(net)),
+      if (m.variety != null && m.variety!.isNotEmpty)
+        (S.receiptVariety, m.variety!),
+      if (money) (S.receiptPrice, formatMoney(price.buyPriceMillimesPerKg)),
     ],
+    if (value != null) (S.receiptValue, formatMoney(value)),
   ];
 }
 
+/// The delivery voucher (بونو مخطر) the farmer keeps until he is paid.
 Future<Uint8List> buildDeliveryReceipt({
   required Farmer f,
   required Movement m,
@@ -62,13 +76,10 @@ Future<Uint8List> buildDeliveryReceipt({
   required bool includeMoney,
   String agencyName = S.appTitle,
   int? deliveryIndex,
-}) async {
-  final regular = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Cairo-Regular.ttf'),
-  );
-  final bold = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Cairo-Bold.ttf'),
-  );
+  VoucherPaper paper = VoucherPaper.a5,
+}) {
+  final ws = m.weighings ?? const <Weighing>[];
+  final table = ws.length > 1;
   final lines = receiptLines(
     f: f,
     m: m,
@@ -76,45 +87,42 @@ Future<Uint8List> buildDeliveryReceipt({
     includeMoney: includeMoney,
     agencyName: agencyName,
     deliveryIndex: deliveryIndex,
+    listWeighings: !table,
   );
-  final doc = pw.Document(
-    theme: pw.ThemeData.withFont(base: regular, bold: bold),
-  );
-  doc.addPage(
-    pw.Page(
-      pageFormat: PdfPageFormat.a6,
-      margin: const pw.EdgeInsets.all(18),
-      textDirection: pw.TextDirection.rtl,
-      build: (_) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
-          pw.Center(
-            child: pw.Text(
-              lines.first.$1,
-              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-          pw.Divider(),
-          for (final (label, value) in lines.skip(1))
-            pw.Padding(
-              padding: const pw.EdgeInsets.symmetric(vertical: 3),
-              child: pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text(label, style: const pw.TextStyle(fontSize: 13)),
-                  pw.Text(
-                    value,
-                    style: pw.TextStyle(
-                      fontSize: 14,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+  // The weighings go as a table right before the totals heading.
+  final rows = <Object>[...lines.skip(1)];
+  if (table) {
+    final at = rows.indexOf((S.receiptTotal, ''));
+    rows.insert(
+      at < 0 ? rows.length : at,
+      VoucherTable(
+        headers: const [
+          S.weighingShort,
+          S.receiptVariety,
+          S.receiptBoxesShort,
+          S.receiptGross,
+          S.receiptTare,
+          S.receiptNet,
+        ],
+        rows: [
+          for (var i = 0; i < ws.length; i++)
+            [
+              S.weighingN(i + 1),
+              ws[i].variety,
+              '${ws[i].boxCount}',
+              formatKg(ws[i].grossGrams),
+              formatKg(ws[i].tareGrams),
+              ws[i].netGrams == null ? '—' : formatKg(ws[i].netGrams!),
+            ],
         ],
       ),
-    ),
+    );
+  }
+  return buildVoucherPdf(
+    title: lines.first.$1,
+    subtitle: S.deliveryVoucher,
+    rows: rows,
+    footer: S.receiptKeepNote,
+    paper: paper,
   );
-  return doc.save();
 }

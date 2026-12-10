@@ -158,6 +158,32 @@ Future<Uint8List> exportFarmerAccount({
   ], header: true);
   for (final m in deliveries) {
     final p = prices[m.id];
+    final ws = m.weighings ?? const <Weighing>[];
+    if (ws.length > 1) {
+      // One row per weighing, each at its grade's price.
+      for (final w in ws) {
+        final net = w.netGrams;
+        _row(d, [
+          _date(m.date),
+          w.boxCount,
+          _Kg(w.grossGrams),
+          _Kg(w.tareGrams),
+          net == null ? null : _Kg(net),
+          w.variety,
+          p == null ? null : _Money(p.priceFor(w.variety)),
+          p == null || net == null
+              ? null
+              : _Money(
+                  valueMillimes(
+                    grams: net,
+                    priceMillimesPerKg: p.priceFor(w.variety),
+                  ),
+                ),
+          _status(m.isCancelled),
+        ]);
+      }
+      continue;
+    }
     final net = m.netGrams;
     _row(d, [
       _date(m.date),

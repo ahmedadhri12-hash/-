@@ -224,6 +224,54 @@ class VarietyLine {
   int get hashCode => Object.hash(variety, agencyNetGrams);
 }
 
+/// One weighing (وزنة) of a delivery unloaded in batches: its boxes, the
+/// tare per box, the gross on the scale and the grade.
+class Weighing {
+  final int boxCount;
+  final int tareGrams;
+  final int grossGrams;
+  final String variety;
+  const Weighing({
+    required this.boxCount,
+    required this.tareGrams,
+    required this.grossGrams,
+    required this.variety,
+  });
+
+  /// Null when the stored data yields a negative net.
+  int? get netGrams {
+    try {
+      return units.netGrams(grossGrams: grossGrams, boxCount: boxCount, tareGrams: tareGrams);
+    } on units.NegativeNetException {
+      return null;
+    }
+  }
+
+  factory Weighing.fromMap(Map<String, dynamic> m) => Weighing(
+        boxCount: m['boxCount'] as int,
+        tareGrams: m['tareGrams'] as int,
+        grossGrams: m['grossGrams'] as int,
+        variety: m['variety'] as String,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'boxCount': boxCount,
+        'tareGrams': tareGrams,
+        'grossGrams': grossGrams,
+        'variety': variety,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is Weighing &&
+      other.boxCount == boxCount &&
+      other.tareGrams == tareGrams &&
+      other.grossGrams == grossGrams &&
+      other.variety == variety;
+  @override
+  int get hashCode => Object.hash(boxCount, tareGrams, grossGrams, variety);
+}
+
 class Movement {
   final String id;
   final MovementKind kind;
@@ -247,6 +295,11 @@ class Movement {
   final String? variety;
   final Truck? truck;
   final List<VarietyLine>? varietyLines;
+
+  /// Delivery weighed in several batches (two or more). Then [boxCount] and
+  /// [grossGrams] are the totals, [tareGrams] is null and [variety] is the
+  /// first weighing's grade; the net is the sum of the weighings' nets.
+  final List<Weighing>? weighings;
   final String note;
 
   /// 'active' or 'cancelled'.
@@ -273,6 +326,7 @@ class Movement {
     this.variety,
     this.truck,
     this.varietyLines,
+    this.weighings,
     this.note = '',
     this.status = 'active',
     required this.createdBy,
@@ -290,6 +344,16 @@ class Movement {
   /// Null when gross/tare are absent or the stored data yields a negative net
   /// (forms validate with units.netGrams, which throws).
   int? get netGrams {
+    final ws = weighings;
+    if (ws != null && ws.isNotEmpty) {
+      var sum = 0;
+      for (final w in ws) {
+        final n = w.netGrams;
+        if (n == null) return null;
+        sum += n;
+      }
+      return sum;
+    }
     final g = grossGrams, t = tareGrams;
     if (g == null || t == null) return null;
     try {
@@ -297,6 +361,33 @@ class Movement {
     } on units.NegativeNetException {
       return null;
     }
+  }
+
+  /// The delivery's grades, first weighing first, without repeats.
+  List<String> get varieties {
+    final ws = weighings;
+    if (ws != null && ws.isNotEmpty) {
+      return {for (final w in ws) w.variety}.toList();
+    }
+    final v = variety;
+    return v == null || v.isEmpty ? const [] : [v];
+  }
+
+  /// Delivery net per grade (several when weighed in batches of different
+  /// grades); a grade-less delivery counts under [fallback]. Empty when the
+  /// net is unknown.
+  Map<String, int> netByVariety([String fallback = '']) {
+    final ws = weighings;
+    if (ws != null && ws.isNotEmpty) {
+      if (netGrams == null) return const {};
+      final out = <String, int>{};
+      for (final w in ws) {
+        out[w.variety] = (out[w.variety] ?? 0) + w.netGrams!;
+      }
+      return out;
+    }
+    final n = netGrams;
+    return n == null ? const {} : {variety ?? fallback: n};
   }
 
   factory Movement.fromMap(Map<String, dynamic> m) => Movement(
@@ -317,6 +408,9 @@ class Movement {
             : Truck.fromMap(Map<String, dynamic>.from(m['truck'] as Map)),
         varietyLines: (m['varietyLines'] as List?)
             ?.map((e) => VarietyLine.fromMap(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        weighings: (m['weighings'] as List?)
+            ?.map((e) => Weighing.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList(),
         note: (m['note'] as String?) ?? '',
         status: (m['status'] as String?) ?? 'active',
@@ -340,6 +434,7 @@ class Movement {
         'variety': variety,
         'truck': truck?.toMap(),
         'varietyLines': varietyLines?.map((e) => e.toMap()).toList(),
+        'weighings': weighings?.map((e) => e.toMap()).toList(),
         'note': note,
         'status': status,
         'createdBy': createdBy,
@@ -363,6 +458,7 @@ class Movement {
       other.variety == variety &&
       other.truck == truck &&
       _listEq(other.varietyLines, varietyLines) &&
+      _listEq(other.weighings, weighings) &&
       other.note == note &&
       other.status == status &&
       other.createdBy == createdBy &&
@@ -371,31 +467,70 @@ class Movement {
   @override
   int get hashCode => Object.hash(id, kind, date, seasonId, farmerId, buyerId, boxCount,
       ownBoxCount, saleBuyerId, tareGrams, grossGrams, variety, truck, Object.hashAll(varietyLines ?? const []),
-      note, status, createdBy, version);
+      Object.hashAll(weighings ?? const []), note, status, createdBy, version);
 }
 
 /// Owner-only price attached to a delivery (what the agency pays the farmer).
+/// A delivery weighed in batches of several grades carries a price per grade
+/// in [varietyPrices]; [buyPriceMillimesPerKg] is then the first grade's.
 class DeliveryPrice {
   final String movementId;
   final int buyPriceMillimesPerKg;
-  const DeliveryPrice({required this.movementId, required this.buyPriceMillimesPerKg});
+  final Map<String, int> varietyPrices;
+  const DeliveryPrice({
+    required this.movementId,
+    required this.buyPriceMillimesPerKg,
+    this.varietyPrices = const {},
+  });
+
+  /// The price per kg of [variety]: its own, else the delivery's.
+  int priceFor(String? variety) =>
+      varietyPrices[variety] ?? buyPriceMillimesPerKg;
+
+  /// What the delivery is worth: each grade's net at its price. Null when
+  /// the net is unknown.
+  int? valueOf(Movement m) {
+    if (m.netGrams == null) return null;
+    var sum = 0;
+    m.netByVariety().forEach((v, g) {
+      sum += units.valueMillimes(grams: g, priceMillimesPerKg: priceFor(v));
+    });
+    return sum;
+  }
 
   factory DeliveryPrice.fromMap(Map<String, dynamic> m) => DeliveryPrice(
         movementId: m['movementId'] as String,
         buyPriceMillimesPerKg: m['buyPriceMillimesPerKg'] as int,
+        varietyPrices: {
+          for (final e in (m['varietyPrices'] as List?) ?? const [])
+            (e as Map)['variety'] as String: e['price'] as int,
+        },
       );
 
-  Map<String, dynamic> toMap() =>
-      {'movementId': movementId, 'buyPriceMillimesPerKg': buyPriceMillimesPerKg};
+  Map<String, dynamic> toMap() => {
+        'movementId': movementId,
+        'buyPriceMillimesPerKg': buyPriceMillimesPerKg,
+        'varietyPrices': varietyPrices.isEmpty
+            ? null
+            : [
+                for (final e in varietyPrices.entries)
+                  {'variety': e.key, 'price': e.value},
+              ],
+      };
 
   @override
   bool operator ==(Object other) =>
       other is DeliveryPrice &&
       other.movementId == movementId &&
-      other.buyPriceMillimesPerKg == buyPriceMillimesPerKg;
+      other.buyPriceMillimesPerKg == buyPriceMillimesPerKg &&
+      _sameMap(other.varietyPrices, varietyPrices);
   @override
-  int get hashCode => Object.hash(movementId, buyPriceMillimesPerKg);
+  int get hashCode => Object.hash(movementId, buyPriceMillimesPerKg,
+      Object.hashAllUnordered(varietyPrices.entries.map((e) => Object.hash(e.key, e.value))));
 }
+
+bool _sameMap(Map<String, int> a, Map<String, int> b) =>
+    a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
 
 /// Sale line on factory weight (وزن المعمل) with price per kg.
 class SaleLine {

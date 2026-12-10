@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:date_agency/domain/models.dart';
 
 void main() {
+  weighingModelTests();
   final delivery = Movement(
     id: 'm1',
     kind: MovementKind.delivery,
@@ -112,5 +113,44 @@ void main() {
     expect(Season.fromMap(season.toMap()), season);
     const user = AppUser(uid: 'u1', username: 'ali', displayName: 'علي', role: Role.worker, active: true);
     expect(AppUser.fromMap(user.toMap()), user);
+  });
+}
+
+void weighingModelTests() {
+  final m = Movement(
+    id: 'd1',
+    kind: MovementKind.delivery,
+    date: DateTime(2026, 10, 1),
+    seasonId: 's',
+    farmerId: 'f',
+    boxCount: 15,
+    grossGrams: 730000,
+    variety: 'صنف أول',
+    weighings: const [
+      Weighing(boxCount: 10, tareGrams: 2000, grossGrams: 520000, variety: 'صنف أول'),
+      Weighing(boxCount: 5, tareGrams: 2000, grossGrams: 210000, variety: 'مجبودة'),
+    ],
+    createdBy: 'u',
+  );
+
+  test('a weighed delivery: net and grades from its weighings', () {
+    expect(m.netGrams, 700000);
+    expect(m.netByVariety(), {'صنف أول': 500000, 'مجبودة': 200000});
+    expect(m.varieties, ['صنف أول', 'مجبودة']);
+    expect(Movement.fromMap(m.toMap()), m);
+  });
+
+  test('each grade at its own price; others at the delivery price', () {
+    const p = DeliveryPrice(
+      movementId: 'd1',
+      buyPriceMillimesPerKg: 3000,
+      varietyPrices: {'صنف أول': 3000, 'مجبودة': 1500},
+    );
+    expect(p.valueOf(m), 500 * 3000 + 200 * 1500);
+    expect(DeliveryPrice.fromMap(p.toMap()), p);
+    const flat = DeliveryPrice(movementId: 'd1', buyPriceMillimesPerKg: 2000);
+    expect(flat.valueOf(m), 700 * 2000);
+    expect(flat.toMap().containsKey('varietyPrices'), isTrue);
+    expect(flat.toMap()['varietyPrices'], isNull);
   });
 }

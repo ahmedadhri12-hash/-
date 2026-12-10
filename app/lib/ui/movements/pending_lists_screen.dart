@@ -86,7 +86,7 @@ class PendingListsScreen extends ConsumerWidget {
                     [
                       formatDayMonth(m.date),
                       if (m.netGrams != null) formatKg(m.netGrams!),
-                      if (m.variety != null) m.variety!,
+                      ...m.varieties,
                     ].join(' · '),
                   ),
                   onTap: () => context.push('/delivery/new?edit=${m.id}'),

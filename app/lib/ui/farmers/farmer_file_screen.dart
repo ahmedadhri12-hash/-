@@ -274,12 +274,7 @@ class _DeliveryLines extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final net = movement.netGrams;
-    final value = price == null || net == null
-        ? null
-        : valueMillimes(
-            grams: net,
-            priceMillimesPerKg: price!.buyPriceMillimesPerKg,
-          );
+    final value = price?.valueOf(movement);
     return Column(
       children: [
         Row(
@@ -308,6 +303,11 @@ class _DeliveryLines extends StatelessWidget {
               Text(
                 price == null
                     ? S.noPriceYet
+                    : movement.varieties.length > 1
+                    ? [
+                        for (final v in movement.varieties)
+                          '$v ${formatMoney(price!.priceFor(v))}',
+                      ].join(' · ')
                     : S.pricePerKg(formatMoney(price!.buyPriceMillimesPerKg)),
                 style: _muted,
               ),

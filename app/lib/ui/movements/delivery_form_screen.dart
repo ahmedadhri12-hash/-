@@ -13,8 +13,45 @@ import '../format.dart';
 import '../widgets/box_color.dart';
 import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
+import '../widgets/stat_card.dart';
 import 'movement_actions.dart';
 import 'net_card.dart';
+
+/// One weighing line of the form: boxes on the scale, tare per box, gross
+/// and grade.
+class _Line {
+  _Line({String tare = '', this.variety})
+    : tare = TextEditingController(text: tare);
+  final boxes = TextEditingController();
+  final TextEditingController tare;
+  final gross = TextEditingController();
+  String? variety;
+
+  int? get boxCount => parseCount(boxes.text);
+  int? get tareGrams {
+    final g = parseKgToGrams(tare.text);
+    return g == null || g <= 0 ? null : g;
+  }
+
+  int? get grossGrams {
+    final g = parseKgToGrams(gross.text);
+    return g == null || g <= 0 ? null : g;
+  }
+
+  /// Null until boxes, tare and gross are all valid numbers.
+  int? get rawNet {
+    final b = boxCount, t = tareGrams, g = grossGrams;
+    return b == null || t == null || g == null ? null : g - b * t;
+  }
+
+  bool get negative => rawNet != null && rawNet! <= 0;
+
+  void dispose() {
+    boxes.dispose();
+    tare.dispose();
+    gross.dispose();
+  }
+}
 
 /// New مخطر, or (with [editId]) a correction of an existing one. Only the owner
 /// sees and writes the price (owner-only `movementPrices`).
@@ -29,17 +66,22 @@ class DeliveryFormScreen extends ConsumerStatefulWidget {
 }
 
 class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
-  final _boxes = TextEditingController();
+  /// The weighings; one for a delivery weighed at once.
+  final _lines = <_Line>[_Line()];
   final _ownBoxes = TextEditingController();
-  final _tare = TextEditingController();
-  final _gross = TextEditingController();
+
+  /// Price of the first weighing's grade (the delivery's price).
   final _price = TextEditingController();
+
+  /// Prices of the other grades when weighings differ in grade.
+  final _extraPrices = <String, TextEditingController>{};
   String? _farmerId;
   String? _factoryId;
 
   /// Whose goods: null means the box owner [_factoryId].
   String? _saleBuyerId;
-  String? _variety;
+  String? get _variety => _lines.first.variety;
+  set _variety(String? v) => _lines.first.variety = v;
   bool _varietyTouched = false;
   bool _initialized = false;
   bool _priceTouched = false;
@@ -53,17 +95,29 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
 
   @override
   void dispose() {
-    _boxes.dispose();
+    for (final l in _lines) {
+      l.dispose();
+    }
     _ownBoxes.dispose();
-    _tare.dispose();
-    _gross.dispose();
     _price.dispose();
+    for (final c in _extraPrices.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   void _rebuild([_]) => setState(() {});
 
-  int? get _boxCount => parseCount(_boxes.text);
+  /// Total boxes over the weighings; null while one is not a number.
+  int? get _boxCount {
+    var t = 0;
+    for (final l in _lines) {
+      final b = l.boxCount;
+      if (b == null) return null;
+      t += b;
+    }
+    return t;
+  }
 
   /// Empty = none of the boxes are the agency's.
   int? get _ownBoxCount =>
@@ -71,24 +125,58 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   bool get _ownBoxesOk =>
       _ownBoxCount != null &&
       (_boxCount == null || _ownBoxCount! <= _boxCount!);
-  int? get _tareGrams {
-    final g = parseKgToGrams(_tare.text);
-    return g == null || g <= 0 ? null : g;
-  }
 
-  int? get _grossGrams {
-    final g = parseKgToGrams(_gross.text);
-    return g == null || g <= 0 ? null : g;
-  }
-
-  /// Null until boxes, tare and gross are all valid numbers.
+  /// Sum of the weighings' nets; null until every weighing is complete.
   int? get _rawNet {
-    final b = _boxCount, t = _tareGrams, g = _grossGrams;
-    return b == null || t == null || g == null ? null : g - b * t;
+    var t = 0;
+    for (final l in _lines) {
+      final n = l.rawNet;
+      if (n == null) return null;
+      t += n;
+    }
+    return t;
   }
 
-  /// Net must be positive: zero (or negative) is blocked with [S.negativeNet].
-  bool get _negative => _rawNet != null && _rawNet! <= 0;
+  /// Every weighing's net must be positive: zero (or negative) is blocked
+  /// with [S.negativeNet].
+  bool get _negative => _lines.any((l) => l.negative);
+
+  /// Grades of the later weighings that differ from the first one's.
+  List<String> get _extraVarieties => {
+    for (final l in _lines.skip(1))
+      if (l.variety != null && l.variety != _variety) l.variety!,
+  }.toList();
+
+  /// Makes a price field for each extra grade (prefilled with the agreed
+  /// price) and drops those no longer used.
+  void _syncExtraPrices() {
+    final want = _extraVarieties.toSet();
+    for (final v in _extraPrices.keys.toList()) {
+      if (!want.contains(v)) _extraPrices.remove(v)!.dispose();
+    }
+    for (final v in want) {
+      if (_extraPrices.containsKey(v)) continue;
+      final agreed = _farmerId == null ? 0 : (_agreedOf(_farmerId)[v] ?? 0);
+      _extraPrices[v] = TextEditingController(
+        text: agreed > 0 ? dinarsText(agreed) : '',
+      );
+    }
+  }
+
+  /// The price fields: all empty, or all filled with numbers.
+  bool get _anyPrice =>
+      _price.text.trim().isNotEmpty ||
+      _extraPrices.values.any((c) => c.text.trim().isNotEmpty);
+  String? _priceErr(TextEditingController c) {
+    if (!_showErrors) return null;
+    if (c.text.trim().isEmpty) return _anyPrice ? S.fieldRequired : null;
+    return parseNumber(c.text) == null ? S.numberBad : null;
+  }
+
+  bool get _pricesOk =>
+      _priceErrNow(_price) && _extraPrices.values.every(_priceErrNow);
+  bool _priceErrNow(TextEditingController c) =>
+      c.text.trim().isEmpty ? !_anyPrice : parseNumber(c.text) != null;
 
   /// Price the farmer got last time (owner only; the map is empty otherwise).
   int? _lastPriceFor(
@@ -147,6 +235,11 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
       if (!_editing && !_priceTouched) {
         final p = _suggestedPrice(id, _variety, movements, prices);
         _price.text = p == null ? '' : dinarsText(p);
+        for (final c in _extraPrices.values) {
+          c.dispose();
+        }
+        _extraPrices.clear();
+        _syncExtraPrices();
       }
     });
   }
@@ -170,6 +263,30 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
           _price.text = p == null ? '' : dinarsText(p);
         }
       }
+      _syncExtraPrices();
+    });
+  }
+
+  /// A later weighing's grade.
+  void _pickLineVariety(int i, String v) {
+    setState(() {
+      _lines[i].variety = v;
+      _syncExtraPrices();
+    });
+  }
+
+  /// A new weighing starts with the last one's tare and grade.
+  void _addLine() {
+    final last = _lines.last;
+    setState(
+      () => _lines.add(_Line(tare: last.tare.text, variety: last.variety)),
+    );
+  }
+
+  void _removeLine(int i) {
+    setState(() {
+      _lines.removeAt(i).dispose();
+      _syncExtraPrices();
     });
   }
 
@@ -193,18 +310,34 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
       _farmerId = existing.farmerId;
       _factoryId = existing.buyerId;
       _saleBuyerId = existing.saleBuyerId;
-      _variety = existing.variety;
-      _boxes.text = '${existing.boxCount}';
+      final ws = existing.weighings ?? const <Weighing>[];
+      if (ws.length > 1) {
+        _lines.removeAt(0).dispose();
+        for (final w in ws) {
+          _lines.add(
+            _Line(tare: kgText(w.tareGrams), variety: w.variety)
+              ..boxes.text = '${w.boxCount}'
+              ..gross.text = kgText(w.grossGrams),
+          );
+        }
+      } else {
+        final line = _lines.first..variety = existing.variety;
+        line.boxes.text = '${existing.boxCount}';
+        if (existing.tareGrams != null) {
+          line.tare.text = kgText(existing.tareGrams!);
+        }
+        if (existing.grossGrams != null) {
+          line.gross.text = kgText(existing.grossGrams!);
+        }
+      }
       if (existing.ownBoxCount > 0) _ownBoxes.text = '${existing.ownBoxCount}';
-      if (existing.tareGrams != null) {
-        _tare.text = kgText(existing.tareGrams!);
-      }
-      if (existing.grossGrams != null) {
-        _gross.text = kgText(existing.grossGrams!);
-      }
+      _syncExtraPrices();
       final p = prices[existing.id];
       if (p != null) {
         _price.text = dinarsText(p.buyPriceMillimesPerKg);
+        p.varietyPrices.forEach((v, price) {
+          _extraPrices[v]?.text = dinarsText(price);
+        });
       } else if (existing.farmerId != null) {
         // Not priced yet: offer the agreed price for this grade.
         final agreed = _agreedOf(existing.farmerId)[existing.variety] ?? 0;
@@ -219,11 +352,16 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               (m) =>
                   !m.isCancelled &&
                   m.kind == MovementKind.delivery &&
-                  m.tareGrams != null,
+                  (m.tareGrams != null || (m.weighings ?? []).isNotEmpty),
             )
             .toList()
           ..sort((a, b) => b.date.compareTo(a.date));
-    if (withTare.isNotEmpty) _tare.text = kgText(withTare.first.tareGrams!);
+    if (withTare.isNotEmpty) {
+      final m = withTare.first;
+      _lines.first.tare.text = kgText(
+        m.tareGrams ?? m.weighings!.last.tareGrams,
+      );
+    }
     final f = widget.farmerId;
     if (f != null) {
       _farmerId = f;
@@ -237,13 +375,16 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   bool get _valid =>
       _farmerId != null &&
       _factoryId != null &&
-      _variety != null &&
-      _boxCount != null &&
+      _lines.every(
+        (l) =>
+            l.variety != null &&
+            l.boxCount != null &&
+            l.tareGrams != null &&
+            l.grossGrams != null,
+      ) &&
       _ownBoxesOk &&
-      _tareGrams != null &&
-      _grossGrams != null &&
       !_negative &&
-      (_price.text.trim().isEmpty || parseNumber(_price.text) != null);
+      _pricesOk;
 
   Future<void> _save(bool isOwner, Movement? existing) async {
     if (_saving) return;
@@ -253,7 +394,8 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     if (repo == null) return;
     setState(() => _saving = true);
     try {
-      final tare = _tareGrams!, gross = _grossGrams!, boxes = _boxCount!;
+      final multi = _lines.length > 1;
+      final first = _lines.first;
       final m = Movement(
         id: existing?.id ?? '',
         kind: MovementKind.delivery,
@@ -262,37 +404,51 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
         farmerId: _farmerId,
         buyerId: _factoryId,
         saleBuyerId: _saleBuyerId == _factoryId ? null : _saleBuyerId,
-        boxCount: boxes,
+        boxCount: _boxCount!,
         ownBoxCount: _ownBoxCount!,
-        tareGrams: tare,
-        grossGrams: gross,
+        tareGrams: multi ? null : first.tareGrams,
+        grossGrams: _lines.fold<int>(0, (t, l) => t + l.grossGrams!),
         variety: _variety,
         truck: existing?.truck,
         varietyLines: existing?.varietyLines,
+        weighings: multi
+            ? [
+                for (final l in _lines)
+                  Weighing(
+                    boxCount: l.boxCount!,
+                    tareGrams: l.tareGrams!,
+                    grossGrams: l.grossGrams!,
+                    variety: l.variety!,
+                  ),
+              ]
+            : null,
         note: existing?.note ?? '',
         createdBy: existing?.createdBy ?? repo.uid,
       );
       final priceDinars = isOwner ? parseNumber(_price.text) : null;
-      final price = priceDinars == null ? null : dinarsToMillimes(priceDinars);
+      final main = priceDinars == null ? null : dinarsToMillimes(priceDinars);
+      DeliveryPrice? priceFor(String id) => main == null
+          ? null
+          : DeliveryPrice(
+              movementId: id,
+              buyPriceMillimesPerKg: main,
+              varietyPrices: _extraPrices.isEmpty
+                  ? const {}
+                  : {
+                      _variety!: main,
+                      for (final e in _extraPrices.entries)
+                        e.key: dinarsToMillimes(parseNumber(e.value.text)!),
+                    },
+            );
       if (existing == null) {
         // One batch: movement and (owner only) its price in movementPrices.
-        await repo.addMovement(
-          m,
-          price: price == null
-              ? null
-              : DeliveryPrice(movementId: '', buyPriceMillimesPerKg: price),
-        );
+        await repo.addMovement(m, price: priceFor(''));
       } else {
         await repo.updateMovement(m);
         final old = ref.read(deliveryPricesProvider).value?[existing.id];
-        if (price != null && price != old?.buyPriceMillimesPerKg) {
-          await repo.setPrice(
-            existing.id,
-            DeliveryPrice(
-              movementId: existing.id,
-              buyPriceMillimesPerKg: price,
-            ),
-          );
+        final price = priceFor(existing.id);
+        if (price != null && price != old) {
+          await repo.setPrice(existing.id, price);
         }
       }
     } catch (e) {
@@ -443,14 +599,44 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
               onChanged: (b) => setState(() => _saleBuyerId = b.id),
             ),
             const SizedBox(height: 12),
-            NumberField(
-              key: const Key('boxes'),
-              controller: _boxes,
-              label: S.boxCountField,
-              decimal: false,
-              onChanged: _rebuild,
-              errorText: _numErr(_boxes.text, _boxCount),
+            for (var i = 0; i < _lines.length; i++) _lineView(i, varieties),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('addWeighing'),
+                onPressed: _addLine,
+                icon: const Icon(Icons.add),
+                label: const Text(S.addWeighing),
+              ),
             ),
+            if (_lines.length == 1)
+              const Text(
+                S.weighingsNote,
+                style: TextStyle(color: AppColors.muted),
+              ),
+            const SizedBox(height: 12),
+            if (_lines.length == 1)
+              NetCard(
+                gross: _lines.first.grossGrams,
+                boxes: _lines.first.boxCount,
+                tare: _lines.first.tareGrams,
+                net: net,
+              )
+            else
+              _totalsView(net),
+            if (_negative)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  S.negativeNet,
+                  style: TextStyle(
+                    fontFamily: appFontFamily,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.negative,
+                  ),
+                ),
+              ),
             if ((ref.watch(sessionProvider).settings?.ownBoxes ?? 0) > 0 ||
                 _ownBoxes.text.trim().isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -481,75 +667,27 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
-            NumberField(
-              key: const Key('tare'),
-              controller: _tare,
-              label: S.tareKg,
-              onChanged: _rebuild,
-              errorText: _numErr(_tare.text, _tareGrams),
-            ),
-            const SizedBox(height: 12),
-            NumberField(
-              key: const Key('gross'),
-              controller: _gross,
-              label: S.grossKg,
-              onChanged: _rebuild,
-              errorText: _numErr(_gross.text, _grossGrams),
-            ),
-            const SizedBox(height: 12),
-            PickerField<String>(
-              key: const Key('varietyPicker'),
-              label: S.varietyField,
-              items: varieties,
-              labelOf: (v) => v,
-              value: _variety,
-              errorText: pickErr(_variety),
-              onChanged: (v) => _pickVariety(v, movements, prices),
-            ),
-            if ((_agreedOf(_farmerId)[_variety] ?? 0) case final a when a > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  '${S.agreedPriceShort} ${formatMoney(a)}',
-                  key: const Key('agreedHint'),
-                  style: const TextStyle(color: AppColors.muted),
-                ),
-              ),
-            const SizedBox(height: 12),
-            NetCard(
-              gross: _grossGrams,
-              boxes: _boxCount,
-              tare: _tareGrams,
-              net: net,
-            ),
-            if (_negative)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  S.negativeNet,
-                  style: TextStyle(
-                    fontFamily: appFontFamily,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.negative,
-                  ),
-                ),
-              ),
             if (isOwner) ...[
               const SizedBox(height: 12),
               NumberField(
                 key: const Key('price'),
                 controller: _price,
-                label: S.buyPriceField,
+                label: _extraPrices.isEmpty || _variety == null
+                    ? S.buyPriceField
+                    : S.varietyPriceField(_variety!),
                 onChanged: (_) => setState(() => _priceTouched = true),
-                errorText:
-                    _showErrors &&
-                        _price.text.trim().isNotEmpty &&
-                        parseNumber(_price.text) == null
-                    ? S.numberBad
-                    : null,
+                errorText: _priceErr(_price),
               ),
+              for (final e in _extraPrices.entries) ...[
+                const SizedBox(height: 12),
+                NumberField(
+                  key: Key('price:${e.key}'),
+                  controller: e.value,
+                  label: S.varietyPriceField(e.key),
+                  onChanged: _rebuild,
+                  errorText: _priceErr(e.value),
+                ),
+              ],
             ],
             const SizedBox(height: 20),
             FilledButton(
@@ -558,6 +696,159 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
                   : () => _save(isOwner, existing),
               child: const Text(S.save),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One weighing: boxes, tare, gross, grade, and its net when there are
+  /// several. The first keeps the single-weighing keys.
+  Widget _lineView(int i, List<String> varieties) {
+    final l = _lines[i];
+    final multi = _lines.length > 1;
+    Key k(String name) => i == 0 ? Key(name) : Key('$name:$i');
+    final agreed = _agreedOf(_farmerId)[l.variety] ?? 0;
+    final fields = <Widget>[
+      NumberField(
+        key: k('boxes'),
+        controller: l.boxes,
+        label: S.boxCountField,
+        decimal: false,
+        onChanged: _rebuild,
+        errorText: _numErr(l.boxes.text, l.boxCount),
+      ),
+      const SizedBox(height: 12),
+      NumberField(
+        key: k('tare'),
+        controller: l.tare,
+        label: S.tareKg,
+        onChanged: _rebuild,
+        errorText: _numErr(l.tare.text, l.tareGrams),
+      ),
+      const SizedBox(height: 12),
+      NumberField(
+        key: k('gross'),
+        controller: l.gross,
+        label: S.grossKg,
+        onChanged: _rebuild,
+        errorText: _numErr(l.gross.text, l.grossGrams),
+      ),
+      const SizedBox(height: 12),
+      PickerField<String>(
+        key: i == 0 ? const Key('varietyPicker') : Key('variety:$i'),
+        label: S.varietyField,
+        items: {...varieties, ?l.variety}.toList(),
+        labelOf: (v) => v,
+        value: l.variety,
+        errorText: _showErrors && l.variety == null ? S.fieldRequired : null,
+        onChanged: (v) => i == 0
+            ? _pickVariety(
+                v,
+                ref.read(movementsProvider).value ?? const [],
+                ref.read(deliveryPricesProvider).value ?? const {},
+              )
+            : _pickLineVariety(i, v),
+      ),
+      if (agreed > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            '${S.agreedPriceShort} ${formatMoney(agreed)}',
+            key: k('agreedHint'),
+            style: const TextStyle(color: AppColors.muted),
+          ),
+        ),
+    ];
+    if (!multi) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [const SizedBox(height: 12), ...fields],
+      );
+    }
+    final net = l.rawNet;
+    return Card(
+      key: Key('weighing:$i'),
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    S.weighingN(i + 1),
+                    style: const TextStyle(
+                      fontFamily: appFontFamily,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (i > 0)
+                  IconButton(
+                    key: Key('removeWeighing:$i'),
+                    tooltip: S.remove,
+                    onPressed: () => _removeLine(i),
+                    icon: const Icon(Icons.close),
+                  ),
+              ],
+            ),
+            ...fields,
+            if (l.grossGrams != null && net != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  S.weighingLine(
+                    formatKg(l.grossGrams!),
+                    net <= 0 ? '—' : formatKg(net),
+                  ),
+                  key: Key('weighingNet:$i'),
+                  style: TextStyle(
+                    fontFamily: appFontFamily,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: net <= 0 ? AppColors.negative : AppColors.primary,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Totals of several weighings: boxes, gross and net.
+  Widget _totalsView(int? net) {
+    final boxes = _boxCount;
+    final gross = _lines.every((l) => l.grossGrams != null)
+        ? _lines.fold<int>(0, (t, l) => t + l.grossGrams!)
+        : null;
+    return Card(
+      key: const Key('weighingTotals'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            StatCard(
+              value: net == null || net <= 0 ? '—' : formatKg(net),
+              label: S.netShort,
+              color: net != null && net <= 0
+                  ? AppColors.negative
+                  : AppColors.primary,
+            ),
+            if (boxes != null && gross != null)
+              Text(
+                S.weighingTotals(boxes, formatKg(gross)),
+                style: const TextStyle(
+                  fontFamily: appFontFamily,
+                  fontSize: 16,
+                  color: AppColors.muted,
+                ),
+              ),
           ],
         ),
       ),

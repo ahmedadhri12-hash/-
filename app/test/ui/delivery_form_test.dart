@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:date_agency/data/providers.dart';
 import 'package:date_agency/data/repositories.dart';
 import 'package:date_agency/domain/models.dart';
+import 'package:date_agency/domain/units.dart';
 import 'package:date_agency/strings.dart';
 import 'package:date_agency/ui/movements/movement_actions.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -48,6 +49,7 @@ FilledButton _saveButton(WidgetTester t) =>
 void main() {
   windowTests();
   kindAndNetTests();
+  weighingTests();
   // Tall surface so the whole form is on screen.
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
@@ -565,3 +567,87 @@ void kindAndNetTests() {
     },
   );
 }
+
+void weighingTests() {
+  testWidgets('two weighings of two grades: totals, prices per grade', (
+    tester,
+  ) async {
+    final view = tester.view;
+    view.physicalSize = const Size(800, 3200);
+    view.devicePixelRatio = 1;
+    addTearDown(view.resetPhysicalSize);
+    addTearDown(view.resetDevicePixelRatio);
+    final (db, _) = await _seeded();
+    await pumpAt(tester, db, uid: 'owner1', location: '/delivery/new');
+    await _fillDelivery(tester);
+    await tester.tap(find.byKey(const Key('addWeighing')));
+    await tester.pumpAndSettle();
+    // The new weighing starts with the last tare and grade.
+    expect(find.byKey(const Key('weighing:1')), findsOneWidget);
+    await _type(tester, 'boxes:1', '5');
+    await _type(tester, 'gross:1', '210');
+    await _pick(tester, 'variety:1', 'مجبودة');
+    expect(
+      find.text(S.weighingLine(formatKgForTest(520), formatKgForTest(500))),
+      findsOneWidget,
+    );
+    expect(
+      find.text(S.weighingLine(formatKgForTest(210), formatKgForTest(200))),
+      findsOneWidget,
+    );
+    expect(
+      find.text(S.weighingTotals(15, formatKgForTest(730))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('weighingTotals')),
+        matching: find.text(formatKgForTest(700)),
+      ),
+      findsOneWidget,
+    );
+    // A price for each grade: both are needed once one is typed.
+    await _type(tester, 'price', '3');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    expect(find.text(S.fieldRequired), findsOneWidget);
+    await _type(tester, 'price:مجبودة', '1.5');
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+
+    final m = (await db.collection('movements').get()).docs.single;
+    expect(m['boxCount'], 15);
+    expect(m['grossGrams'], 730000);
+    expect(m.data().containsKey('tareGrams'), isFalse);
+    expect(m['weighings'], hasLength(2));
+    final p = (await db.collection('movementPrices').get()).docs.single;
+    expect(p['buyPriceMillimesPerKg'], 3000);
+    expect(p['varietyPrices'], [
+      {'variety': 'صنف أول', 'price': 3000},
+      {'variety': 'مجبودة', 'price': 1500},
+    ]);
+
+    // Editing shows the weighings again; dropping one back to a single
+    // weighing removes the list.
+    await pumpAt(
+      tester,
+      db,
+      uid: 'owner1',
+      location: '/delivery/new?edit=${m.id}',
+    );
+    expect(find.byKey(const Key('weighing:1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('removeWeighing:1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('price:مجبودة')), findsNothing);
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+    final m2 = (await db.collection('movements').doc(m.id).get()).data()!;
+    expect(m2['boxCount'], 10);
+    expect(m2['tareGrams'], 2000);
+    expect(m2.containsKey('weighings'), isFalse);
+    final p2 = (await db.collection('movementPrices').doc(m.id).get()).data()!;
+    expect(p2.containsKey('varietyPrices'), isFalse);
+  });
+}
+
+String formatKgForTest(int kg) => formatKg(kg * 1000);

@@ -12,6 +12,7 @@ import '../../export/excel_export.dart';
 import '../../export/receipt_pdf.dart';
 import '../../export/share_file.dart';
 import '../../strings.dart';
+import 'print_actions.dart';
 
 void _fail(BuildContext context, Object e) {
   ScaffoldMessenger.of(context).showSnackBar(
@@ -97,14 +98,13 @@ Future<void> shareDeliveryReceipt(
   Movement m,
 ) async {
   final isOwner = ref.read(isOwnerProvider);
-  final share = ref.read(shareFileProvider);
   final farmers = ref.read(farmersProvider).value ?? const <Farmer>[];
   final farmer = farmers.where((f) => f.id == m.farmerId).firstOrNull;
   if (farmer == null) return;
   var includeMoney = false;
   if (isOwner) {
     final choice = await _askIncludeMoney(context);
-    if (choice == null) return;
+    if (choice == null || !context.mounted) return;
     includeMoney = choice;
   }
   try {
@@ -115,18 +115,20 @@ Future<void> shareDeliveryReceipt(
         if (x.kind == MovementKind.delivery && x.farmerId == farmer.id) x,
     ]..sort((a, b) => a.date.compareTo(b.date));
     final index = all.indexWhere((x) => x.id == m.id);
-    final bytes = await buildDeliveryReceipt(
-      f: farmer,
-      m: m,
-      price: price,
-      includeMoney: includeMoney,
-      agencyName: agencyNameOf(ref.read(sessionProvider).settings),
-      deliveryIndex: index < 0 ? null : index + 1,
-    );
-    await share(
-      bytes: bytes,
+    final agency = agencyNameOf(ref.read(sessionProvider).settings);
+    await outputVoucher(
+      context,
+      ref,
+      build: (paper) => buildDeliveryReceipt(
+        f: farmer,
+        m: m,
+        price: price,
+        includeMoney: includeMoney,
+        agencyName: agency,
+        deliveryIndex: index < 0 ? null : index + 1,
+        paper: paper,
+      ),
       fileName: safeFileName('receipt-${farmer.number}-${_stamp(m.date)}.pdf'),
-      mimeType: pdfMime,
     );
   } catch (e) {
     if (context.mounted) _fail(context, e);

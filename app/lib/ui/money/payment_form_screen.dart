@@ -181,7 +181,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
             [
               formatDayMonth(m.date),
               ?buyers[m.forBuyerId],
-              ?m.variety,
+              ...m.varieties,
             ].join(' · '),
           ),
           subtitle: Text(

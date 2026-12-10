@@ -62,10 +62,7 @@ int saleValueMillimes(ShipmentPrice? p) {
 }
 
 int _deliveryValue(Movement m, Map<String, DeliveryPrice> prices) {
-  final p = prices[m.id];
-  final net = m.netGrams;
-  if (p == null || net == null) return 0;
-  return units.valueMillimes(grams: net, priceMillimesPerKg: p.buyPriceMillimesPerKg);
+  return prices[m.id]?.valueOf(m) ?? 0;
 }
 
 class FarmerAccount {
@@ -147,10 +144,9 @@ Map<String, int> datesStockGrams(Iterable<Movement> movements) {
   for (final m in movements) {
     if (m.isCancelled) continue;
     if (m.kind == MovementKind.delivery) {
-      final net = m.netGrams;
-      if (net == null) continue;
-      final v = m.variety ?? allVarieties;
-      out[v] = (out[v] ?? 0) + net;
+      m.netByVariety(allVarieties).forEach((v, net) {
+        out[v] = (out[v] ?? 0) + net;
+      });
     } else if (m.kind == MovementKind.shipment) {
       for (final l in m.varietyLines ?? const <VarietyLine>[]) {
         out[l.variety] = (out[l.variety] ?? 0) - l.agencyNetGrams;
@@ -194,11 +190,10 @@ Map<String, VarietyFlow> datesFlowByVariety(
     if (m.isCancelled || m.date.isAfter(range.to)) continue;
     final inRange = range.contains(m.date);
     if (m.kind == MovementKind.delivery) {
-      final net = m.netGrams;
-      if (net == null) continue;
-      final v = m.variety ?? allVarieties;
-      add(left, v, net);
-      if (inRange) add(inG, v, net);
+      m.netByVariety(allVarieties).forEach((v, net) {
+        add(left, v, net);
+        if (inRange) add(inG, v, net);
+      });
     } else if (m.kind == MovementKind.shipment) {
       for (final l in m.varietyLines ?? const <VarietyLine>[]) {
         add(left, l.variety, -l.agencyNetGrams);
@@ -260,9 +255,10 @@ Map<String, VarietyPrices> datesPricesByVariety(
     if (m.isCancelled || !range.contains(m.date)) continue;
     if (m.kind == MovementKind.delivery) {
       final p = deliveryPrices[m.id];
-      final net = m.netGrams;
-      if (p == null || net == null) continue;
-      add(buy, m.variety ?? allVarieties, p.buyPriceMillimesPerKg, net);
+      if (p == null) continue;
+      m.netByVariety(allVarieties).forEach((v, net) {
+        add(buy, v, p.priceFor(v), net);
+      });
     } else if (m.kind == MovementKind.shipment) {
       for (final l in shipmentPrices[m.id]?.saleLines ?? const <SaleLine>[]) {
         add(sell, l.variety, l.priceMillimesPerKg, l.factoryGrams);

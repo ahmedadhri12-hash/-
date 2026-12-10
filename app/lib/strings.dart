@@ -160,6 +160,15 @@ class S {
   static String farmerPick(int number, String name) => '$number — $name';
   static const boxOwner = 'صاحب الصناديق (المعمل)';
   static const boxCountField = 'عدد الصناديق';
+  static String weighingN(int n) => 'الوزنة $n';
+  static const addWeighing = 'زيد وزنة';
+  static const weighingsNote =
+      'كي الميزان ما يهزّش السلعة الكل مرة وحدة، زيد وزنة لكل دفعة.';
+  static String weighingLine(String gross, String net) =>
+      'قائم $gross · صافي $net';
+  static String weighingTotals(int boxes, String gross) =>
+      'المجموع: $boxes صندوق · قائم $gross';
+  static String varietyPriceField(String v) => 'سوم $v (د/كغ)';
   static const personBoxesHint =
       'الصناديق متاع الشاري: تنفع للصافي برك، وما تتحسبش في الصناديق';
   static const tareKg = 'وزن الصندوق (كغ)';
@@ -386,7 +395,7 @@ class S {
   static const photoUnavailable = 'الصورة موش موجودة';
 
   // Receipt and Excel export
-  static const shareReceipt = 'شارك الوصل';
+  static const shareReceipt = 'طبع / بعث البونو';
   static const receiptWithPrice = 'مع السوم';
   static const receiptWithoutPrice = 'بلا سوم';
   static const receiptPickTitle = 'شنوّة تبعث؟';
@@ -399,6 +408,28 @@ class S {
   static const receiptPrice = 'السوم';
   static const receiptValue = 'القيمة';
   static const receiptStatus = 'الحالة';
+  static const deliveryVoucher = 'بونو مخطر';
+  static const weighingShort = 'الوزنة';
+  static const receiptBoxesShort = 'صناديق';
+  static const receiptKeepNote =
+      'خلّي البونو هذا عندك وجيبو معاك كي تجي تخلص.';
+  static const receiptTotal = 'المجموع';
+  static String receiptVarietyPrice(String v) => 'سوم $v';
+  static const printNormal = 'طبع (طابعة عادية)';
+  static const printThermal = 'طابعة تيكيات (بلوتوث)';
+  static const shareAsPdf = 'بعث PDF';
+  static const printHowTitle = 'كيفاش تطبع؟';
+  static const thermalPaperTitle = 'عرض الورقة';
+  static const paper58 = '58 ملم';
+  static const paper80 = '80 ملم';
+  static const pickPrinterTitle = 'اختار الطابعة';
+  static const noPairedPrinters =
+      'حتى طابعة بلوتوث مربوطة بالتليفون. اربطها من إعدادات البلوتوث وارجع.';
+  static const bluetoothOff = 'شعّل البلوتوث وعاود.';
+  static const bluetoothDenied = 'لازم تسمح بالبلوتوث باش تطبع.';
+  static const printerConnectFailed = 'ما نجمناش نتصلو بالطابعة. ثبّت إنها شاعلة وقريبة.';
+  static const printed = 'تبعث للطابعة';
+  static const changePrinter = 'بدّل الطابعة';
   static const exportExcel = 'تصدير Excel';
   static const exportLoading = 'المعطيات مازالت تتحمّل، استنّى شوية';
   static String exportFailed(String reason) => 'ما تصدّرش: $reason';
