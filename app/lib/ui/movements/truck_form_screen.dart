@@ -13,18 +13,32 @@ import '../photos/photo_strip.dart';
 import '../widgets/box_color.dart';
 import '../widgets/number_field.dart';
 import '../widgets/picker_field.dart';
+import '../widgets/stat_card.dart';
 import 'movement_actions.dart';
 import 'net_card.dart';
 
-class _Line {
-  _Line({this.variety, String kg = ''}) : kg = TextEditingController(text: kg);
+/// One weighing while loading the truck: grade, boxes, tare per box, gross.
+class _Weigh {
+  _Weigh({this.variety, String boxes = '', String tare = '', String gross = ''})
+    : boxes = TextEditingController(text: boxes),
+      tare = TextEditingController(text: tare),
+      gross = TextEditingController(text: gross);
 
   String? variety;
-  final TextEditingController kg;
+  final TextEditingController boxes;
+  final TextEditingController tare;
+  final TextEditingController gross;
+
+  void dispose() {
+    boxes.dispose();
+    tare.dispose();
+    gross.dispose();
+  }
 }
 
-/// Step 1 of a truck (worker or owner): who it goes to, plate, driver, boxes,
-/// tare, gross and the agency's own net. No money here: the sale (factory
+/// Step 1 of a truck (worker or owner): who it goes to, plate, driver, then
+/// the loading in weighings (grade, boxes, tare per box, gross), as many as
+/// it takes to fill the truck, with the totals and the net of each grade. No money here: the sale (factory
 /// weight and prices) is step 2, owner-only. With [editId] it corrects a
 /// saved truck. A factory truck carries only that factory's boxes, so the box
 /// owner is the buyer itself. A person brings his own boxes: plate optional,
@@ -42,10 +56,7 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
   final _plate = TextEditingController();
   final _driverName = TextEditingController();
   final _driverPhone = TextEditingController();
-  final _boxes = TextEditingController();
-  final _tare = TextEditingController();
-  final _gross = TextEditingController();
-  final _lines = <_Line>[];
+  final _weighs = <_Weigh>[_Weigh()];
   String? _buyerId;
   bool _isPerson = false;
   bool _initialized = false;
@@ -56,18 +67,11 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [
-      _plate,
-      _driverName,
-      _driverPhone,
-      _boxes,
-      _tare,
-      _gross,
-    ]) {
+    for (final c in [_plate, _driverName, _driverPhone]) {
       c.dispose();
     }
-    for (final l in _lines) {
-      l.kg.dispose();
+    for (final w in _weighs) {
+      w.dispose();
     }
     super.dispose();
   }
@@ -75,8 +79,8 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
   void _rebuild([_]) => setState(() {});
 
   /// Whole number; a factory needs at least 1, a person may have 0 (empty = 0).
-  int? get _boxCount {
-    final t = _boxes.text.trim();
+  int? _boxesOf(_Weigh w) {
+    final t = w.boxes.text.trim();
     if (t.isEmpty) return _isPerson ? 0 : null;
     final d = parseNumber(t);
     if (d == null || d != d.truncate()) return null;
@@ -85,53 +89,69 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
   }
 
   /// Positive; with no boxes the tare is irrelevant and may stay empty (0).
-  int? get _tareGrams {
-    final g = parseKgToGrams(_tare.text);
+  int? _tareOf(_Weigh w) {
+    final g = parseKgToGrams(w.tare.text);
     if (g != null && g > 0) return g;
-    return _boxCount == 0 && (g == null && _tare.text.trim().isEmpty || g == 0)
+    return _boxesOf(w) == 0 &&
+            (g == null && w.tare.text.trim().isEmpty || g == 0)
         ? 0
         : null;
   }
 
-  int? get _grossGrams {
-    final g = parseKgToGrams(_gross.text);
+  int? _grossOf(_Weigh w) {
+    final g = parseKgToGrams(w.gross.text);
     return g == null || g <= 0 ? null : g;
   }
 
-  int? get _rawNet {
-    final b = _boxCount, t = _tareGrams, g = _grossGrams;
+  int? _netOf(_Weigh w) {
+    final b = _boxesOf(w), t = _tareOf(w), g = _grossOf(w);
     return b == null || t == null || g == null ? null : g - b * t;
   }
 
-  bool get _negative => _rawNet != null && _rawNet! <= 0;
-
-  int? _lineGrams(_Line l) {
-    final g = parseKgToGrams(l.kg.text);
-    return g == null || g <= 0 ? null : g;
+  int? _sum(int? Function(_Weigh) f) {
+    var total = 0;
+    for (final w in _weighs) {
+      final v = f(w);
+      if (v == null) return null;
+      total += v;
+    }
+    return total;
   }
 
-  bool get _linesOk {
-    if (_lines.isEmpty) return true;
-    var sum = 0;
-    for (final l in _lines) {
-      final g = _lineGrams(l);
-      if (l.variety == null || g == null) return false;
-      sum += g;
+  int? get _boxCount => _sum(_boxesOf);
+  int? get _grossGrams => _sum(_grossOf);
+  int? get _rawNet => _sum(_netOf);
+
+  bool get _negative => _weighs.any((w) {
+    final n = _netOf(w);
+    return n != null && n <= 0;
+  });
+
+  /// Grades: on every weighing, or on none (a truck of one unknown grade).
+  bool get _gradesOk =>
+      _weighs.every((w) => w.variety != null) ||
+      _weighs.every((w) => w.variety == null);
+
+  bool get _weighsOk => _weighs.every(
+    (w) => _boxesOf(w) != null && _tareOf(w) != null && _grossOf(w) != null,
+  );
+
+  /// Net of each grade, in loading order.
+  Map<String, int> get _netByGrade {
+    final out = <String, int>{};
+    for (final w in _weighs) {
+      final n = _netOf(w);
+      if (w.variety == null || n == null) continue;
+      out[w.variety!] = (out[w.variety!] ?? 0) + n;
     }
-    return sum == _rawNet;
+    return out;
   }
 
   /// A factory truck needs its plate; a person's may have none.
   bool get _plateOk => _isPerson || _plate.text.trim().isNotEmpty;
 
   bool get _valid =>
-      _buyerId != null &&
-      _plateOk &&
-      _boxCount != null &&
-      _tareGrams != null &&
-      _grossGrams != null &&
-      !_negative &&
-      _linesOk;
+      _buyerId != null && _plateOk && _weighsOk && !_negative && _gradesOk;
 
   void _init(Movement? existing) {
     _initialized = true;
@@ -140,13 +160,56 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
     _plate.text = existing.truck?.plate ?? '';
     _driverName.text = existing.truck?.driverName ?? '';
     _driverPhone.text = existing.truck?.driverPhone ?? '';
-    _boxes.text = '${existing.boxCount}';
-    if (existing.tareGrams != null && existing.tareGrams! > 0) {
-      _tare.text = kgText(existing.tareGrams!);
+    _weighs.removeLast().dispose();
+    final ws = existing.weighings;
+    if (ws != null && ws.isNotEmpty) {
+      for (final w in ws) {
+        _weighs.add(
+          _Weigh(
+            variety: w.variety.isEmpty ? null : w.variety,
+            boxes: '${w.boxCount}',
+            tare: w.tareGrams > 0 ? kgText(w.tareGrams) : '',
+            gross: kgText(w.grossGrams),
+          ),
+        );
+      }
+      return;
     }
-    if (existing.grossGrams != null) _gross.text = kgText(existing.grossGrams!);
-    for (final l in existing.varietyLines ?? const <VarietyLine>[]) {
-      _lines.add(_Line(variety: l.variety, kg: kgText(l.agencyNetGrams)));
+    // A truck saved before weighings: one weighing, or one per grade line
+    // when it had several (boxes shared by net, the remainder on the last).
+    final lines = existing.varietyLines ?? const <VarietyLine>[];
+    final tare = existing.tareGrams ?? 0;
+    if (lines.length <= 1) {
+      _weighs.add(
+        _Weigh(
+          variety: lines.firstOrNull?.variety,
+          boxes: '${existing.boxCount}',
+          tare: tare > 0 ? kgText(tare) : '',
+          gross: existing.grossGrams == null
+              ? ''
+              : kgText(existing.grossGrams!),
+        ),
+      );
+      return;
+    }
+    final total = lines.fold<int>(0, (t, l) => t + l.agencyNetGrams);
+    var left = existing.boxCount;
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      final boxes = i == lines.length - 1
+          ? left
+          : total == 0
+          ? 0
+          : (existing.boxCount * l.agencyNetGrams / total).round();
+      left -= boxes;
+      _weighs.add(
+        _Weigh(
+          variety: l.variety,
+          boxes: '$boxes',
+          tare: tare > 0 ? kgText(tare) : '',
+          gross: kgText(l.agencyNetGrams + boxes * tare),
+        ),
+      );
     }
   }
 
@@ -165,20 +228,28 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
         seasonId: existing?.seasonId ?? repo.seasonId,
         buyerId: _buyerId,
         boxCount: _boxCount!,
-        tareGrams: _tareGrams,
+        tareGrams: _weighs.length == 1 ? _tareOf(_weighs.first) : null,
         grossGrams: _grossGrams,
         truck: Truck(
           plate: _plate.text.trim(),
           driverName: _driverName.text.trim(),
           driverPhone: _driverPhone.text.trim(),
         ),
-        varietyLines: _lines.isEmpty
+        varietyLines: _weighs.first.variety == null
             ? null
             : [
-                for (final l in _lines)
-                  VarietyLine(
-                    variety: l.variety!,
-                    agencyNetGrams: _lineGrams(l)!,
+                for (final e in _netByGrade.entries)
+                  VarietyLine(variety: e.key, agencyNetGrams: e.value),
+              ],
+        weighings: _weighs.length == 1
+            ? null
+            : [
+                for (final w in _weighs)
+                  Weighing(
+                    boxCount: _boxesOf(w)!,
+                    tareGrams: _tareOf(w)!,
+                    grossGrams: _grossOf(w)!,
+                    variety: w.variety ?? '',
                   ),
               ],
         note: existing?.note ?? '',
@@ -251,7 +322,7 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
     _isPerson = buyer?.type == BuyerType.person;
     final varieties = {
       ...settingsA.requireValue.activeVarieties,
-      for (final l in _lines) ?l.variety,
+      for (final w in _weighs) ?w.variety,
     }.toList();
     final net = _rawNet;
 
@@ -328,15 +399,44 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
               decoration: const InputDecoration(labelText: S.driverPhoneField),
             ),
             const SizedBox(height: 12),
-            NumberField(
-              key: const Key('boxes'),
-              controller: _boxes,
-              label: S.boxCountField,
-              decimal: false,
-              onChanged: _rebuild,
-              errorText: _numErr(_boxes.text, _boxCount),
-              helperText: _isPerson ? S.personBoxesHint : null,
+            const SizedBox(height: 16),
+            for (var i = 0; i < _weighs.length; i++) ...[
+              _weighView(i, varieties),
+              const SizedBox(height: 12),
+            ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('addWeighing'),
+                icon: const Icon(Icons.add),
+                label: const Text(S.addWeighing),
+                // The next weighing starts with the same grade and tare.
+                onPressed: () => setState(() {
+                  final last = _weighs.last;
+                  _weighs.add(
+                    _Weigh(variety: last.variety, tare: last.tare.text),
+                  );
+                }),
+              ),
             ),
+            const SizedBox(height: 8),
+            _totalsView(net),
+            if (_negative)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  S.negativeNet,
+                  style: warnStyle.copyWith(color: AppColors.negative),
+                ),
+              ),
+            if (_showErrors && !_gradesOk)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  S.gradeOnEveryWeighing,
+                  style: warnStyle.copyWith(color: AppColors.negative),
+                ),
+              ),
             if (ownsBoxes)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -384,107 +484,6 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 12),
-            NumberField(
-              key: const Key('tare'),
-              controller: _tare,
-              label: S.tareKg,
-              onChanged: _rebuild,
-              errorText: _numErr(_tare.text, _tareGrams),
-            ),
-            const SizedBox(height: 12),
-            NumberField(
-              key: const Key('gross'),
-              controller: _gross,
-              label: S.grossKg,
-              onChanged: _rebuild,
-              errorText: _numErr(_gross.text, _grossGrams),
-            ),
-            const SizedBox(height: 12),
-            NetCard(
-              gross: _grossGrams,
-              boxes: _boxCount,
-              tare: _tareGrams,
-              net: net,
-            ),
-            if (_negative)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  S.negativeNet,
-                  style: warnStyle.copyWith(color: AppColors.negative),
-                ),
-              ),
-            const SizedBox(height: 16),
-            const Text(
-              S.varietyLinesTitle,
-              style: TextStyle(
-                fontFamily: appFontFamily,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              ),
-            ),
-            for (var i = 0; i < _lines.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: PickerField<String>(
-                        key: Key('lineVariety$i'),
-                        label: S.varietyField,
-                        items: varieties,
-                        labelOf: (v) => v,
-                        value: _lines[i].variety,
-                        errorText: pickErr(_lines[i].variety),
-                        onChanged: (v) => setState(() => _lines[i].variety = v),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: NumberField(
-                        key: Key('lineKg$i'),
-                        controller: _lines[i].kg,
-                        label: S.netShort,
-                        suffixText: S.kgUnit,
-                        onChanged: _rebuild,
-                        errorText: _numErr(
-                          _lines[i].kg.text,
-                          _lineGrams(_lines[i]),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => setState(() {
-                        _lines.removeAt(i).kg.dispose();
-                      }),
-                    ),
-                  ],
-                ),
-              ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                icon: const Icon(Icons.add),
-                label: const Text(S.addVarietyLine),
-                onPressed: () => setState(() => _lines.add(_Line())),
-              ),
-            ),
-            if (_showErrors &&
-                _lines.isNotEmpty &&
-                net != null &&
-                !_negative &&
-                _lines.every(
-                  (l) => l.variety != null && _lineGrams(l) != null,
-                ) &&
-                !_linesOk)
-              Text(
-                S.linesMustEqualNet,
-                style: warnStyle.copyWith(color: AppColors.negative),
-              ),
             if (_editing)
               PhotoStrip(
                 partyType: PhotoPartyType.truck,
@@ -496,6 +495,166 @@ class _TruckFormScreenState extends ConsumerState<TruckFormScreen> {
               onPressed: _saving || _negative ? null : () => _save(existing),
               child: const Text(S.save),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One weighing: grade, boxes, tare per box, gross, and its net.
+  Widget _weighView(int i, List<String> varieties) {
+    final w = _weighs[i];
+    final multi = _weighs.length > 1;
+    Key k(String name) => i == 0 ? Key(name) : Key('$name:$i');
+    final net = _netOf(w);
+    final fields = <Widget>[
+      PickerField<String>(
+        key: k('variety'),
+        label: S.varietyField,
+        items: varieties,
+        labelOf: (v) => v,
+        value: w.variety,
+        errorText: _showErrors && !_gradesOk && w.variety == null
+            ? S.fieldRequired
+            : null,
+        onChanged: (v) => setState(() => w.variety = v),
+      ),
+      const SizedBox(height: 12),
+      NumberField(
+        key: k('boxes'),
+        controller: w.boxes,
+        label: S.boxCountField,
+        decimal: false,
+        onChanged: _rebuild,
+        errorText: _numErr(w.boxes.text, _boxesOf(w)),
+        helperText: _isPerson && i == 0 ? S.personBoxesHint : null,
+      ),
+      const SizedBox(height: 12),
+      NumberField(
+        key: k('tare'),
+        controller: w.tare,
+        label: S.tareKg,
+        onChanged: _rebuild,
+        errorText: _numErr(w.tare.text, _tareOf(w)),
+      ),
+      const SizedBox(height: 12),
+      NumberField(
+        key: k('gross'),
+        controller: w.gross,
+        label: S.grossKg,
+        onChanged: _rebuild,
+        errorText: _numErr(w.gross.text, _grossOf(w)),
+      ),
+    ];
+    if (!multi) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...fields,
+          const SizedBox(height: 12),
+          NetCard(
+            gross: _grossOf(w),
+            boxes: _boxesOf(w),
+            tare: _tareOf(w),
+            net: net,
+          ),
+        ],
+      );
+    }
+    return Card(
+      key: k('weighing'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    S.weighingN(i + 1),
+                    style: const TextStyle(
+                      fontFamily: appFontFamily,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: k('removeWeighing'),
+                  icon: const Icon(Icons.close),
+                  onPressed: () =>
+                      setState(() => _weighs.removeAt(i).dispose()),
+                ),
+              ],
+            ),
+            ...fields,
+            if (_grossOf(w) != null && net != null && net > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  S.weighingLine(formatKg(_grossOf(w)!), formatKg(net)),
+                  style: const TextStyle(
+                    fontFamily: appFontFamily,
+                    fontSize: 15,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// What is in the truck: boxes, gross, net, and the net of each grade.
+  Widget _totalsView(int? net) {
+    final boxes = _boxCount;
+    final gross = _grossGrams;
+    final grades = _netByGrade;
+    const style = TextStyle(
+      fontFamily: appFontFamily,
+      fontSize: 16,
+      color: AppColors.muted,
+    );
+    if (_weighs.length == 1 && grades.length <= 1) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      key: const Key('weighingTotals'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Text(
+              S.truckLoadTitle,
+              style: style.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+            StatCard(
+              value: net == null || net <= 0 ? '—' : formatKg(net),
+              label: S.netShort,
+              color: net != null && net <= 0
+                  ? AppColors.negative
+                  : AppColors.primary,
+            ),
+            if (boxes != null && gross != null)
+              Text(
+                S.weighingTotals(boxes, formatKg(gross)),
+                key: const Key('truckTotalBoxes'),
+                style: style,
+              ),
+            for (final e in grades.entries)
+              Text(
+                '${e.key}: ${formatKg(e.value)}',
+                key: Key('gradeNet:${e.key}'),
+                style: style.copyWith(fontWeight: FontWeight.w700),
+              ),
           ],
         ),
       ),

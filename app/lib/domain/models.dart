@@ -347,7 +347,9 @@ class Movement {
   final Truck? truck;
   final List<VarietyLine>? varietyLines;
 
-  /// Delivery weighings. Then [boxCount] and [grossGrams] are the totals,
+  /// Delivery or truck weighings (a truck's carry no owner or buyer, and an
+  /// empty grade when none was picked; its [varietyLines] are their nets by
+  /// grade). Then [boxCount] and [grossGrams] are the totals,
   /// [tareGrams] is the tare when there is one weighing (else null), and
   /// [variety], [buyerId], [saleBuyerId] are the first weighing's; the net
   /// is the sum of the weighings' nets.

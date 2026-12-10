@@ -50,10 +50,10 @@ PdfPageFormat _format(VoucherPaper p) => switch (p) {
     marginBottom: 20,
   ),
   VoucherPaper.a5 => PdfPageFormat.a5.copyWith(
-    marginLeft: 28,
-    marginRight: 28,
-    marginTop: 28,
-    marginBottom: 28,
+    marginLeft: 24,
+    marginRight: 24,
+    marginTop: 20,
+    marginBottom: 20,
   ),
   // Printable widths: 48 mm (384 dots) and 72 mm (576 dots) at 203 dpi.
   VoucherPaper.roll58 => const PdfPageFormat(
@@ -175,9 +175,9 @@ Future<Uint8List> buildVoucherPdf({
         style: pw.TextStyle(fontSize: base + 2, fontWeight: pw.FontWeight.bold),
       ),
     ),
-    pw.Divider(thickness: 1.2),
+    pw.Divider(thickness: 1.2, height: 10),
     for (final r in rows) ...item(r),
-    pw.Divider(thickness: 1.2),
+    pw.Divider(thickness: 1.2, height: 10),
     if (footer != null)
       pw.Text(
         footer,
@@ -206,7 +206,7 @@ Future<Uint8List> buildVoucherPdf({
                           fontWeight: pw.FontWeight.bold,
                         ),
                       ),
-                      pw.SizedBox(height: small ? 28 : 44),
+                      pw.SizedBox(height: small ? 28 : 30),
                       pw.Divider(thickness: 0.6, height: 2),
                     ],
                   ),
@@ -215,7 +215,7 @@ Future<Uint8List> buildVoucherPdf({
           ],
         ),
       ),
-    pw.SizedBox(height: small ? 12 : 6),
+    pw.SizedBox(height: small ? 12 : 0),
   ];
   if (paper == VoucherPaper.a5Twice) {
     final f = _format(paper);

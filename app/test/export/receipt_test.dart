@@ -139,13 +139,15 @@ void main() {
     );
     expect(t, contains('${S.weighingN(1)} · صنف أول'));
     expect(t, contains('${S.weighingN(2)} · مجبودة'));
-    expect(t, contains('${S.receiptNet} 500 كغ'));
-    expect(t, contains('${S.receiptNet} 200 كغ'));
+    expect(t, contains('${S.receiptNet} صنف أول 500 كغ'));
+    expect(t, contains('${S.receiptNet} مجبودة 200 كغ'));
     expect(t, contains('${S.receiptNet} 700 كغ'));
     expect(t, contains('${S.receiptBoxes} 15'));
-    expect(t, contains('${S.receiptVarietyPrice('مجبودة')} 1.500'));
+    expect(t, contains('${S.receiptPriceOf('مجبودة')} 1.500'));
+    expect(t, contains('${S.receiptMoneyOf('مجبودة')} 300.000'));
+    expect(t, contains('${S.receiptMoneyOf('صنف أول')} 1500.000'));
     // 500 × 3 + 200 × 1.5 = 1800 د
-    expect(t, contains('${S.receiptValue} 1800.000'));
+    expect(t, contains('${S.receiptTotalMoney} 1800.000'));
   });
 
   testWidgets('a thermal-roll voucher is a PDF too', (tester) async {

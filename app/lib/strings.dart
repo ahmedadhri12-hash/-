@@ -174,6 +174,8 @@ class S {
   static String weighingTotals(int boxes, String gross) =>
       'المجموع: $boxes صندوق · قائم $gross';
   static String varietyPriceField(String v) => 'سوم $v (د/كغ)';
+  static const gradeOnEveryWeighing = 'اختار الصنف في كل وزنة.';
+  static const truckLoadTitle = 'شنوّة في الكاميون';
   static const personBoxesHint =
       'الصناديق متاع الشاري: تنفع للصافي برك، وما تتحسبش في الصناديق';
   static const tareKg = 'وزن الصندوق (كغ)';
@@ -422,6 +424,11 @@ class S {
       'خلّي البونو هذا عندك وجيبو معاك كي تجي تخلص.';
   static const receiptTotal = 'المجموع';
   static String receiptVarietyPrice(String v) => 'سوم $v';
+  static const receiptPricePerKg = 'سوم الكيلو';
+  static const receiptMoney = 'الفلوس';
+  static const receiptTotalMoney = 'مجموع الفلوس';
+  static String receiptPriceOf(String v) => 'سوم الكيلو $v';
+  static String receiptMoneyOf(String v) => 'فلوس $v';
   static const printNormal = 'طبع (طابعة عادية)';
   static const printThermal = 'طابعة تيكيات (بلوتوث)';
   static const shareAsPdf = 'بعث PDF';

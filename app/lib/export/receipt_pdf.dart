@@ -12,6 +12,27 @@ import 'voucher_pdf.dart';
 String _fullDate(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
+/// Money of a delivery by grade: its net, the price per kg (the delivery's
+/// price, else the one agreed with the farmer; 0 when none) and its value.
+typedef GradeMoney = ({String grade, int net, int price, int value});
+
+List<GradeMoney> receiptMoney({
+  required Farmer f,
+  required Movement m,
+  DeliveryPrice? price,
+}) => [
+  for (final e in m.netByVariety().entries)
+    () {
+      final p = price?.priceFor(e.key) ?? f.agreedPrices[e.key] ?? 0;
+      return (
+        grade: e.key,
+        net: e.value,
+        price: p,
+        value: valueMillimes(grams: e.value, priceMillimesPerKg: p),
+      );
+    }(),
+];
+
 /// (label, value) rows of the receipt. The first row is the agency name as a
 /// title (empty value). Price and value appear only when [includeMoney] and a
 /// price exists; a cancelled movement is tagged ملغي. A delivery weighed in
@@ -24,11 +45,12 @@ List<(String, String)> receiptLines({
   String agencyName = S.appTitle,
   int? deliveryIndex,
   bool listWeighings = true,
+  bool moneyRows = true,
 }) {
   final net = m.netGrams;
   final ws = m.weighings ?? const <Weighing>[];
-  final money = includeMoney && price != null;
-  final value = money ? price.valueOf(m) : null;
+  final money = includeMoney ? receiptMoney(f: f, m: m, price: price) : null;
+  final priced = money != null && money.any((g) => g.price > 0);
   return [
     (agencyName, ''),
     if (m.isCancelled) (S.receiptStatus, S.cancelledTag),
@@ -50,11 +72,9 @@ List<(String, String)> receiptLines({
       (S.receiptBoxes, '${m.boxCount}'),
       if (m.grossGrams != null) (S.receiptGross, formatKg(m.grossGrams!)),
       if (net != null) (S.receiptNet, formatKg(net)),
-      for (final e in m.netByVariety().entries)
-        ('${S.receiptNet} ${e.key}', formatKg(e.value)),
-      if (money)
-        for (final v in m.varieties)
-          (S.receiptVarietyPrice(v), formatMoney(price.priceFor(v))),
+      if (!priced)
+        for (final e in m.netByVariety().entries)
+          ('${S.receiptNet} ${e.key}', formatKg(e.value)),
     ] else ...[
       (S.receiptBoxes, '${m.boxCount}'),
       if (m.grossGrams != null) (S.receiptGross, formatKg(m.grossGrams!)),
@@ -62,9 +82,25 @@ List<(String, String)> receiptLines({
       if (net != null) (S.receiptNet, formatKg(net)),
       if (m.variety != null && m.variety!.isNotEmpty)
         (S.receiptVariety, m.variety!),
-      if (money) (S.receiptPrice, formatMoney(price.buyPriceMillimesPerKg)),
     ],
-    if (value != null) (S.receiptValue, formatMoney(value)),
+    // Each grade: its net, the price of a kg and its money; then the total.
+    if (priced && moneyRows) ...[
+      voucherDivider,
+      for (final g in money) ...[
+        if (g.grade.isNotEmpty) (g.grade, ''),
+        ('${S.receiptNet} ${g.grade}'.trim(), formatKg(g.net)),
+        (
+          S.receiptPriceOf(g.grade).trim(),
+          g.price > 0 ? formatMoney(g.price) : '—',
+        ),
+        (
+          S.receiptMoneyOf(g.grade).trim(),
+          g.price > 0 ? formatMoney(g.value) : '—',
+        ),
+      ],
+      voucherDivider,
+      (S.receiptTotalMoney, formatMoney(money.fold(0, (t, g) => t + g.value))),
+    ],
   ];
 }
 
@@ -88,12 +124,36 @@ Future<Uint8List> buildDeliveryReceipt({
     agencyName: agencyName,
     deliveryIndex: deliveryIndex,
     listWeighings: !table,
+    moneyRows: false,
   );
   // The weighings go as a table right before the totals heading.
   // The delivery number goes in the heading, big: «المخطر عدد 3».
+  final money = includeMoney ? receiptMoney(f: f, m: m, price: price) : null;
+  final priced = money != null && money.any((g) => g.price > 0);
   final rows = <Object>[
     for (final l in lines.skip(1))
       if (l.$1 != S.receiptDelivery) l,
+    // The money as a table: grade, net, price of a kg, money; then the total.
+    if (priced) ...[
+      VoucherTable(
+        headers: const [
+          S.receiptVariety,
+          S.receiptNet,
+          S.receiptPricePerKg,
+          S.receiptMoney,
+        ],
+        rows: [
+          for (final g in money)
+            [
+              g.grade.isEmpty ? '—' : g.grade,
+              formatKg(g.net),
+              g.price > 0 ? formatMoney(g.price) : '—',
+              g.price > 0 ? formatMoney(g.value) : '—',
+            ],
+        ],
+      ),
+      (S.receiptTotalMoney, formatMoney(money.fold(0, (t, g) => t + g.value))),
+    ],
   ];
   if (table) {
     final at = rows.indexOf((S.receiptTotal, ''));

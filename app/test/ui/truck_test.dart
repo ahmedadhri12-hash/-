@@ -275,29 +275,49 @@ void main() {
     expect(_saveButton(tester).onPressed, isNull);
   });
 
-  testWidgets('variety lines must add up to the net', (tester) async {
+  testWidgets('loading in weighings: totals and the net of each grade', (
+    tester,
+  ) async {
     final s = await _seeded();
     await pumpAt(tester, s.db, uid: 'worker1', location: '/truck/new');
     await _pick(tester, 'buyerPicker', 'سالم التاجر');
     await _type(tester, 'plate', _plate);
-    await _type(tester, 'boxes', '0');
-    await _type(tester, 'gross', '500');
-    await tester.tap(find.text(S.addVarietyLine));
+    await _pick(tester, 'variety', 'صنف أول');
+    await _type(tester, 'boxes', '10');
+    await _type(tester, 'tare', '2');
+    await _type(tester, 'gross', '520');
+    await tester.tap(find.byKey(const Key('addWeighing')));
     await tester.pumpAndSettle();
-    await _pick(tester, 'lineVariety0', 'صنف أول');
-    await _type(tester, 'lineKg0', '300');
+    // Same grade and tare as the last one.
+    await _pick(tester, 'variety:1', 'صنف ثاني');
+    await _type(tester, 'boxes:1', '5');
+    await _type(tester, 'gross:1', '310');
+    await tester.tap(find.byKey(const Key('addWeighing')));
+    await tester.pumpAndSettle();
+    await _type(tester, 'boxes:2', '4');
+    await _type(tester, 'gross:2', '208');
+    expect(find.text(S.weighingTotals(19, '1038 كغ')), findsOneWidget);
+    // The third weighing kept صنف ثاني and the 2 كغ tare.
+    expect(find.text('صنف أول: 500 كغ'), findsOneWidget);
+    expect(find.text('صنف ثاني: 500 كغ'), findsOneWidget);
     await tester.tap(find.text(S.save));
     await tester.pumpAndSettle();
-    expect(find.text(S.linesMustEqualNet), findsOneWidget);
-    expect((await s.db.collection('movements').get()).docs, isEmpty);
-    await _type(tester, 'lineKg0', '500');
-    await tester.tap(find.text(S.save));
-    await tester.pumpAndSettle();
-    final lines =
-        (await s.db.collection('movements').get()).docs.single['varietyLines']
-            as List;
-    expect(lines.single, {'variety': 'صنف أول', 'agencyNetGrams': 500000});
+    final doc = (await s.db.collection('movements').get()).docs.single;
+    expect(doc['boxCount'], 19);
+    expect(doc['grossGrams'], 1038000);
+    expect(doc['varietyLines'], [
+      {'variety': 'صنف أول', 'agencyNetGrams': 500000},
+      {'variety': 'صنف ثاني', 'agencyNetGrams': 500000},
+    ]);
+    expect(doc['weighings'], hasLength(3));
+    expect((doc['weighings'] as List)[2], {
+      'boxCount': 4,
+      'tareGrams': 2000,
+      'grossGrams': 208000,
+      'variety': 'صنف ثاني',
+    });
   });
+
 
   testWidgets('failed save re-enables the form and shows a snackbar', (
     tester,
