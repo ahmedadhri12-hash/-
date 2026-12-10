@@ -9,6 +9,8 @@ import '../../data/providers.dart';
 import '../../domain/accounts.dart';
 import '../../domain/models.dart';
 import '../../export/excel_export.dart';
+import '../../domain/box_balances.dart' show agencyBoxOwner;
+import '../../export/movement_vouchers.dart';
 import '../../export/receipt_pdf.dart';
 import '../../export/share_file.dart';
 import '../../strings.dart';
@@ -133,6 +135,123 @@ Future<void> shareDeliveryReceipt(
         paper: paper,
       ),
       fileName: safeFileName('receipt-${farmer.number}-${_stamp(m.date)}.pdf'),
+    );
+  } catch (e) {
+    if (context.mounted) _fail(context, e);
+  }
+}
+
+/// Truck invoice: seller, buyer, the weight of each grade, boxes; with money
+/// (owner, once the sale is entered) the price of a kg and totals. Who signs
+/// beside the agency owner (driver or client) is asked every time.
+Future<void> shareTruckInvoice(
+  BuildContext context,
+  WidgetRef ref,
+  Movement m,
+) async {
+  final isOwner = ref.read(isOwnerProvider);
+  final sale = isOwner
+      ? (ref.read(shipmentPricesProvider).value ?? const {})[m.id]
+      : null;
+  var includeMoney = false;
+  if (sale != null && sale.saleLines.isNotEmpty) {
+    final choice = await _askIncludeMoney(context);
+    if (choice == null || !context.mounted) return;
+    includeMoney = choice;
+  }
+  final signer = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text(S.truckSignerTitle),
+      children: [
+        for (final (k, label) in const [
+          ('signDriver', S.signDriver),
+          ('signClient', S.signClient),
+        ])
+          SimpleDialogOption(
+            key: Key(k),
+            onPressed: () => Navigator.of(ctx).pop(label),
+            child: Text(label),
+          ),
+      ],
+    ),
+  );
+  if (signer == null || !context.mounted) return;
+  try {
+    final buyers = ref.read(buyersProvider).value ?? const <Buyer>[];
+    final buyer = buyers.where((b) => b.id == m.buyerId).firstOrNull;
+    final agency = agencyNameOf(ref.read(sessionProvider).settings);
+    await outputVoucher(
+      context,
+      ref,
+      build: (paper) => buildTruckInvoice(
+        m: m,
+        sellerName: agency,
+        buyerName: buyer?.name ?? '',
+        signer: signer,
+        sale: includeMoney ? sale : null,
+        paper: paper,
+      ),
+      fileName: safeFileName(
+        'truck-${buyer?.name ?? ''}-${_stamp(m.date)}.pdf',
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) _fail(context, e);
+  }
+}
+
+/// Box voucher: a farmer takes boxes (or gets his own back), brings empties
+/// back, or a buyer brings or takes back his boxes.
+Future<void> shareBoxVoucher(
+  BuildContext context,
+  WidgetRef ref,
+  Movement m,
+) async {
+  try {
+    final buyers = ref.read(buyersProvider).value ?? const <Buyer>[];
+    final farmers = ref.read(farmersProvider).value ?? const <Farmer>[];
+    final agency = agencyNameOf(ref.read(sessionProvider).settings);
+    final buyer = buyers.where((b) => b.id == m.buyerId).firstOrNull;
+    final owner = m.buyerId == agencyBoxOwner
+        ? S.agencyBoxes
+        : m.buyerId == farmerBoxOwner
+        ? S.farmerOwnBoxes
+        : buyer?.name;
+    final String partyLabel, partyName, signer, subtitle;
+    if (m.farmerId != null) {
+      final f = farmers.where((f) => f.id == m.farmerId).firstOrNull;
+      partyLabel = S.farmerField;
+      partyName = f == null ? '' : S.farmerPick(f.number, f.name);
+      signer = S.signFarmer;
+    } else {
+      partyLabel = S.buyerField;
+      partyName = buyer?.name ?? '';
+      signer = buyer?.type == BuyerType.person ? S.signClient : S.signFactory;
+    }
+    subtitle = m.buyerId == farmerBoxOwner
+        ? S.giveBackFarmerBoxesTitle
+        : '${S.boxVoucher} · ${switch (m.kind) {
+            MovementKind.factoryBoxesIn => S.kindFactoryBoxesIn,
+            MovementKind.factoryBoxesReturn => S.kindFactoryBoxesReturn,
+            MovementKind.farmerBoxesOut => S.kindFarmerBoxesOut,
+            MovementKind.farmerEmptyReturn => S.kindFarmerEmptyReturn,
+            _ => '',
+          }}';
+    await outputVoucher(
+      context,
+      ref,
+      build: (paper) => buildBoxVoucher(
+        m: m,
+        agencyName: agency,
+        subtitle: subtitle,
+        partyLabel: partyLabel,
+        partyName: partyName,
+        ownerName: m.farmerId != null ? owner : null,
+        signer: signer,
+        paper: paper,
+      ),
+      fileName: safeFileName('boxes-${_stamp(m.date)}-${m.id}.pdf'),
     );
   } catch (e) {
     if (context.mounted) _fail(context, e);

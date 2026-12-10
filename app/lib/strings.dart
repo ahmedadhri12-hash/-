@@ -457,6 +457,16 @@ class S {
   static const signClient = 'إمضاء الحريف';
   static const signDriver = 'إمضاء السائق';
   static String deliveryNumberN(int n) => 'المخطر عدد $n';
+  static const truckInvoice = 'فاتورة كاميو';
+  static const boxVoucher = 'بونو صناديق';
+  static const giveBackFarmerBoxesTitle = 'صناديق الفلاح رجعتلو';
+  static const sellerField = 'البائع';
+  static const truckWeight = 'الميزان';
+  static const truckTotalWeight = 'الميزان الجملي';
+  static const truckLineTotal = 'الجملة';
+  static const truckTotalMoney = 'مجموع الفاتورة';
+  static const truckSignerTitle = 'شكون يمضي مع صاحب الوكالة؟';
+  static const noGrade = 'بلا صنف';
   static const exportExcel = 'تصدير Excel';
   static const exportLoading = 'المعطيات مازالت تتحمّل، استنّى شوية';
   static String exportFailed(String reason) => 'ما تصدّرش: $reason';

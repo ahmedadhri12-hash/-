@@ -81,7 +81,7 @@ class MovementActions extends ConsumerWidget {
       uid: uid,
       now: DateTime.now(),
     );
-    final canShare = movement.kind == MovementKind.delivery;
+    final canShare = movement.kind != MovementKind.boxesLost;
     if (!canModify && !isOwner && !canShare) return const SizedBox.shrink();
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
@@ -96,7 +96,19 @@ class MovementActions extends ConsumerWidget {
           case 'history':
             context.push('/movements/${movement.id}/history');
           case 'receipt':
-            await shareDeliveryReceipt(context, ref, movement);
+            await switch (movement.kind) {
+              MovementKind.delivery => shareDeliveryReceipt(
+                context,
+                ref,
+                movement,
+              ),
+              MovementKind.shipment => shareTruckInvoice(
+                context,
+                ref,
+                movement,
+              ),
+              _ => shareBoxVoucher(context, ref, movement),
+            };
         }
       },
       itemBuilder: (_) => [
