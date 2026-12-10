@@ -43,6 +43,7 @@ class FarmerFileScreen extends ConsumerWidget {
     final isOwner = ref.watch(isOwnerProvider);
     final movements = ref.watch(movementsProvider).value ?? const <Movement>[];
     final boxes = farmerBoxBalance(farmerId, movements);
+    final owed = farmerOwnBoxesOwed(farmerId, movements);
     // Whose boxes he holds, most first.
     final held = farmerBoxesByOwner(farmerId, movements);
     final heldOwners = held.keys.toList()
@@ -140,6 +141,19 @@ class FarmerFileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (owed != 0) ...[
+                const Divider(height: 20),
+                LabelValueRow(
+                  key: const Key('farmerBoxesOwed'),
+                  label: S.farmerBoxesOwedTitle,
+                  value: S.boxesCount(owed),
+                  valueColor: AppColors.negative,
+                ),
+                const Text(
+                  S.farmerBoxesOwedNote,
+                  style: TextStyle(color: AppColors.muted),
+                ),
+              ],
               if (held.isNotEmpty) ...[
                 const Divider(height: 20),
                 const Text(

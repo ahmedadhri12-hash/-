@@ -627,8 +627,12 @@ void weighingTests() {
       {'variety': 'مجبودة', 'price': 1500},
     ]);
 
-    // Editing shows the weighings again; dropping one back to a single
-    // weighing removes the list.
+    // Each weighing keeps its box owner and buyer (the owner by default).
+    final ws = m['weighings'] as List;
+    expect(ws[1]['boxOwner'], ws[0]['boxOwner']);
+    expect(ws[1]['buyerId'], ws[0]['boxOwner']);
+
+    // Editing shows the weighings again; dropping one leaves one weighing.
     await pumpAt(
       tester,
       db,
@@ -644,7 +648,7 @@ void weighingTests() {
     final m2 = (await db.collection('movements').doc(m.id).get()).data()!;
     expect(m2['boxCount'], 10);
     expect(m2['tareGrams'], 2000);
-    expect(m2.containsKey('weighings'), isFalse);
+    expect(m2['weighings'], hasLength(1));
     final p2 = (await db.collection('movementPrices').doc(m.id).get()).data()!;
     expect(p2.containsKey('varietyPrices'), isFalse);
   });

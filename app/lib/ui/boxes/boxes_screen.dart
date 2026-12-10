@@ -159,6 +159,7 @@ class AgencyBoxRows extends StatelessWidget {
 /// Factory name by buyer id; unknown owners read as an empty name.
 Map<String, String> buyerNames(List<Buyer> buyers) => {
   agencyBoxOwner: S.agencyBoxes,
+  farmerBoxOwner: S.giveBackFarmerBoxes,
   for (final b in buyers) b.id: b.name,
 };
 

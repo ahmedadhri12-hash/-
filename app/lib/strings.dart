@@ -162,6 +162,11 @@ class S {
   static const boxCountField = 'عدد الصناديق';
   static String weighingN(int n) => 'الوزنة $n';
   static const addWeighing = 'زيد وزنة';
+  static const waitingBuyer = 'في انتظار مشتري';
+  static const farmerOwnBoxes = 'صناديق الفلاح (متاعو)';
+  static const giveBackFarmerBoxes = 'صناديقو (نرجّعولو)';
+  static const farmerBoxesOwedTitle = 'صناديقو عندنا';
+  static const farmerBoxesOwedNote = 'جاب فيهم تمر، لازم نرجّعوهملو';
   static const weighingsNote =
       'كي الميزان ما يهزّش السلعة الكل مرة وحدة، زيد وزنة لكل دفعة.';
   static String weighingLine(String gross, String net) =>
@@ -239,6 +244,8 @@ class S {
   static const pendingTitle = 'تستنّى';
   static const pendingDeliveries = 'مخاطر تستنّى السوم';
   static const pendingTrucks = 'كاميونات تستنّى وزن المعمل';
+  static const waitingBuyerDeliveries = 'مخاطر في انتظار مشتري';
+  static String waitingBuyerAlert(int n) => '$n مخاطر في انتظار مشتري';
   static const nothingPending = 'ما فما حتى حاجة تستنّى';
 
   // Payments and expenses (owner only)

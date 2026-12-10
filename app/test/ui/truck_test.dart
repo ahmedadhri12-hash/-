@@ -348,7 +348,7 @@ void main() {
 
     await pumpAt(tester, s.db, uid: 'owner1', location: '/pending');
     expect(find.textContaining(_plate), findsNothing);
-    expect(find.text(S.nothingPending), findsNWidgets(2));
+    expect(find.text(S.nothingPending), findsNWidgets(3));
 
     await pumpAt(tester, s.db, uid: 'owner1', location: '/buyers/${s.factory}');
     expect(find.text('27000.000 د'), findsWidgets);

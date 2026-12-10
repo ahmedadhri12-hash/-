@@ -589,7 +589,8 @@ Map<String, int> deliveryPaidMillimes(
 int deliveryValueMillimes(Movement m, Map<String, DeliveryPrice> prices) =>
     _deliveryValue(m, prices);
 
-/// The farmers whose deliveries are for [buyerId] (see [Movement.forBuyerId]),
+/// The farmers whose deliveries (or some of their weighings, see
+/// [Movement.parts]) are for [buyerId],
 /// oldest first; "paid" follows [deliveryPaidMillimes].
 List<BuyerFarmerLine> buyerFarmers(
   String buyerId,
@@ -603,7 +604,7 @@ List<BuyerFarmerLine> buyerFarmers(
       if (!m.isCancelled &&
           m.kind == MovementKind.delivery &&
           m.farmerId != null &&
-          m.forBuyerId == buyerId)
+          m.parts.any((p) => p.buyerId == buyerId))
         m,
   ]..sort((a, b) {
       final c = a.date.compareTo(b.date);
@@ -612,10 +613,25 @@ List<BuyerFarmerLine> buyerFarmers(
   final lines = <String, BuyerFarmerLine>{};
   for (final m in mine) {
     final l = lines.putIfAbsent(m.farmerId!, () => BuyerFarmerLine(m.farmerId!, m.date));
-    l.netGrams += m.netGrams ?? 0;
-    l.valueMillimes += _deliveryValue(m, prices);
-    l.paidMillimes += paid[m.id] ?? 0;
-    if (!prices.containsKey(m.id)) l.unpriced++;
+    final price = prices[m.id];
+    final total = _deliveryValue(m, prices);
+    var net = 0, value = 0;
+    for (final p in m.parts) {
+      if (p.buyerId != buyerId) continue;
+      net += p.netGrams ?? 0;
+      if (price != null && p.netGrams != null) {
+        value += units.valueMillimes(
+          grams: p.netGrams!,
+          priceMillimesPerKg: price.priceFor(p.variety),
+        );
+      }
+    }
+    l.netGrams += net;
+    l.valueMillimes += value;
+    // A delivery shared between buyers: its payment in proportion.
+    final got = paid[m.id] ?? 0;
+    l.paidMillimes += total == 0 || value == total ? got : got * value ~/ total;
+    if (price == null) l.unpriced++;
   }
   return lines.values.toList()
     ..sort((a, b) => a.firstDate.compareTo(b.firstDate));

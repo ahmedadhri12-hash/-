@@ -41,7 +41,11 @@ AgencyBoxBalance agencyBoxBalance(
   for (final m in ms) {
     if (m.isCancelled) continue;
     if (m.kind == MovementKind.delivery) {
-      withFarmers -= m.ownBoxCount;
+      for (final p in m.parts) {
+        withFarmers -= p.boxOwner == agencyBoxOwner
+            ? p.boxCount
+            : p.ownBoxCount;
+      }
       continue;
     }
     if (m.buyerId != agencyBoxOwner) continue;
@@ -86,9 +90,30 @@ Map<String, FactoryBoxBalance> boxBalancesByFactory(
   final withBoxes = boxBringerIds(list);
   final out = <String, FactoryBoxBalance>{};
   for (final m in list) {
+    if (m.isCancelled) continue;
+    if (m.kind == MovementKind.delivery) {
+      // Dates that came in agency boxes are moved into this factory's
+      // empties: the agency boxes stay at the agency. Agency-owned and
+      // farmer-owned weighings move no factory boxes.
+      for (final p in m.parts) {
+        final owner = p.boxOwner, n = p.boxCount;
+        if (owner == null ||
+            n == 0 ||
+            owner == agencyBoxOwner ||
+            owner == farmerBoxOwner) {
+          continue;
+        }
+        final b = out.putIfAbsent(owner, FactoryBoxBalance.new);
+        final own = p.ownBoxCount.clamp(0, n);
+        b.withFarmers -= n - own;
+        b.emptyInAgency -= own;
+        b.fullInAgency += n;
+      }
+      continue;
+    }
     final owner = m.buyerId;
-    if (m.isCancelled || owner == null || m.boxCount == 0) continue;
-    if (owner == agencyBoxOwner) continue;
+    if (owner == null || m.boxCount == 0) continue;
+    if (owner == agencyBoxOwner || owner == farmerBoxOwner) continue;
     if (m.kind == MovementKind.shipment &&
         personBuyerIds.contains(owner) &&
         !withBoxes.contains(owner)) {
@@ -112,12 +137,7 @@ Map<String, FactoryBoxBalance> boxBalancesByFactory(
         b.emptyInAgency += n;
         b.withFarmers -= n;
       case MovementKind.delivery:
-        // Dates that came in agency boxes are moved into this factory's
-        // empties: the agency boxes stay at the agency.
-        final own = m.ownBoxCount.clamp(0, n);
-        b.withFarmers -= n - own;
-        b.emptyInAgency -= own;
-        b.fullInAgency += n;
+        break;
       case MovementKind.shipment:
         b.owedToFactory -= n;
         b.fullInAgency -= n;
@@ -136,9 +156,12 @@ FarmerBoxBalance farmerBoxBalance(String farmerId, Iterable<Movement> ms) {
     if (m.isCancelled || m.farmerId != farmerId) continue;
     switch (m.kind) {
       case MovementKind.farmerBoxesOut:
-        b.taken += m.boxCount;
+        // Giving him back his own boxes is not lending him ours.
+        if (m.buyerId != farmerBoxOwner) b.taken += m.boxCount;
       case MovementKind.delivery:
-        b.returnedFull += m.boxCount;
+        for (final p in m.parts) {
+          if (p.boxOwner != farmerBoxOwner) b.returnedFull += p.boxCount;
+        }
       case MovementKind.farmerEmptyReturn:
         b.returnedEmpty += m.boxCount;
       case MovementKind.boxesLost:
@@ -192,14 +215,22 @@ Map<String, int> farmerBoxesByOwner(String farmerId, Iterable<Movement> ms) {
     if (m.isCancelled || m.farmerId != farmerId) continue;
     switch (m.kind) {
       case MovementKind.farmerBoxesOut:
+        if (m.buyerId == farmerBoxOwner) break;
         add(m.buyerId, m.boxCount);
       case MovementKind.farmerEmptyReturn:
       case MovementKind.boxesLost:
         add(m.buyerId, -m.boxCount);
       case MovementKind.delivery:
-        final own = m.ownBoxCount.clamp(0, m.boxCount);
-        add(agencyBoxOwner, -own);
-        add(m.buyerId, -(m.boxCount - own));
+        for (final p in m.parts) {
+          if (p.boxOwner == farmerBoxOwner) continue;
+          if (p.boxOwner == agencyBoxOwner) {
+            add(agencyBoxOwner, -p.boxCount);
+            continue;
+          }
+          final own = p.ownBoxCount.clamp(0, p.boxCount);
+          add(agencyBoxOwner, -own);
+          add(p.boxOwner, -(p.boxCount - own));
+        }
       case MovementKind.factoryBoxesIn:
       case MovementKind.factoryBoxesReturn:
       case MovementKind.shipment:
@@ -219,4 +250,23 @@ String? likelyBoxOwner(Map<String, int> held, Iterable<String> factoryIds) {
     if (n > 0 && (best == null || n > held[best]!)) best = id;
   }
   return best;
+}
+
+/// The farmer's own boxes the agency still owes him: those he brought dates
+/// in, less those given back (farmer box movements owned by
+/// [farmerBoxOwner]).
+int farmerOwnBoxesOwed(String farmerId, Iterable<Movement> ms) {
+  var n = 0;
+  for (final m in ms) {
+    if (m.isCancelled || m.farmerId != farmerId) continue;
+    if (m.kind == MovementKind.delivery) {
+      for (final p in m.parts) {
+        if (p.boxOwner == farmerBoxOwner) n += p.boxCount;
+      }
+    } else if (m.kind == MovementKind.farmerBoxesOut &&
+        m.buyerId == farmerBoxOwner) {
+      n -= m.boxCount;
+    }
+  }
+  return n;
 }

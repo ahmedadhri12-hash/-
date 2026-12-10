@@ -27,6 +27,7 @@ Movement mv(
 }
 
 void main() {
+  splitDeliveryTests();
   List<Movement> scenario() => [
     mv(MovementKind.factoryBoxesIn, 100, buyer: 'F'),
     mv(MovementKind.farmerBoxesOut, 50, farmer: 'A', buyer: 'F'),
@@ -190,5 +191,88 @@ void main() {
     expect(held, {'F': 20, agencyBoxOwner: 5});
     expect(likelyBoxOwner(held, ['F', 'G']), 'F');
     expect(likelyBoxOwner(held, ['G']), isNull);
+  });
+}
+
+Movement _split() => Movement(
+  id: 'd9',
+  kind: MovementKind.delivery,
+  date: DateTime(2026, 10, 2),
+  seasonId: 's',
+  farmerId: 'f',
+  buyerId: 'F',
+  boxCount: 30,
+  ownBoxCount: 2,
+  createdBy: 'u',
+  weighings: const [
+    // 10 of factory F's boxes (2 of them the agency's), for F.
+    Weighing(boxCount: 10, tareGrams: 2000, grossGrams: 300000,
+        variety: 'أ', boxOwner: 'F', ownBoxCount: 2, buyerId: 'F'),
+    // 12 of his own boxes, waiting for a buyer.
+    Weighing(boxCount: 12, tareGrams: 2000, grossGrams: 324000,
+        variety: 'أ', boxOwner: farmerBoxOwner),
+    // 8 agency boxes, for buyer P.
+    Weighing(boxCount: 8, tareGrams: 2000, grossGrams: 216000,
+        variety: 'ب', boxOwner: agencyBoxOwner, buyerId: 'P'),
+  ],
+);
+
+void splitDeliveryTests() {
+  final out = Movement(
+    id: 'o1',
+    kind: MovementKind.farmerBoxesOut,
+    date: DateTime(2026, 10, 1),
+    seasonId: 's',
+    farmerId: 'f',
+    buyerId: 'F',
+    boxCount: 20,
+    createdBy: 'u',
+  );
+  final agencyOut = Movement(
+    id: 'o2',
+    kind: MovementKind.farmerBoxesOut,
+    date: DateTime(2026, 10, 1),
+    seasonId: 's',
+    farmerId: 'f',
+    buyerId: agencyBoxOwner,
+    boxCount: 15,
+    createdBy: 'u',
+  );
+  final giveBack = Movement(
+    id: 'o3',
+    kind: MovementKind.farmerBoxesOut,
+    date: DateTime(2026, 10, 3),
+    seasonId: 's',
+    farmerId: 'f',
+    buyerId: farmerBoxOwner,
+    boxCount: 5,
+    createdBy: 'u',
+  );
+
+  test('weighings move boxes by their own owner', () {
+    final ms = [out, agencyOut, _split()];
+    expect(farmerBoxesByOwner('f', ms), {'F': 12, agencyBoxOwner: 5});
+    final f = boxBalancesByFactory(ms, personBuyerIds: const {})['F']!;
+    expect(f.withFarmers, 12);
+    expect(f.fullInAgency, 10);
+    expect(f.emptyInAgency, -2 - 20);
+    expect(agencyBoxBalance(ms, ownBoxes: 50).withFarmers, 15 - 2 - 8);
+    // His own boxes are not ours: not "returned full".
+    expect(farmerBoxBalance('f', ms).returnedFull, 18);
+  });
+
+  test('his own boxes are owed to him until given back', () {
+    expect(farmerOwnBoxesOwed('f', [_split()]), 12);
+    final ms = [_split(), giveBack];
+    expect(farmerOwnBoxesOwed('f', ms), 7);
+    expect(farmerBoxBalance('f', ms).taken, 0);
+    expect(boxBalancesByFactory(ms, personBuyerIds: const {}).keys, ['F']);
+  });
+
+  test('parts: buyer per weighing, waiting when none', () {
+    final m = _split();
+    expect(m.saleBuyerIds, ['F', 'P']);
+    expect(m.waitingBuyer, isTrue);
+    expect(m.parts[1].netGrams, 300000);
   });
 }

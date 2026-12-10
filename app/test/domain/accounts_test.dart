@@ -839,6 +839,44 @@ void main() {
     expect(x.isPaid, isFalse);
   });
 
+  test('buyerFarmers: one delivery split between two buyers', () {
+    final d = Movement(
+      id: 'sp',
+      kind: MovementKind.delivery,
+      date: DateTime(2026, 12, 1),
+      seasonId: 's1',
+      farmerId: 'A',
+      buyerId: 'W',
+      boxCount: 20,
+      createdBy: 'u1',
+      weighings: const [
+        Weighing(boxCount: 10, tareGrams: 0, grossGrams: 300000,
+            variety: 'دقلة', boxOwner: 'W', buyerId: 'W'),
+        Weighing(boxCount: 10, tareGrams: 0, grossGrams: 100000,
+            variety: 'عليق', boxOwner: 'W', buyerId: 'N'),
+      ],
+    );
+    final prices = {
+      'sp': DeliveryPrice(
+        movementId: 'sp',
+        buyPriceMillimesPerKg: 2000,
+        varietyPrices: const {'عليق': 1000},
+      ),
+    };
+    // 600 + 100 = 700 د; he was paid 350 د: half of each part.
+    final pays = [pay(PaymentDirection.toFarmer, 'A', 350000)];
+    final w = buyerFarmers('W', [d], prices, pays).single;
+    expect(w.netGrams, 300000);
+    expect(w.valueMillimes, 600000);
+    expect(w.paidMillimes, 300000);
+    final n = buyerFarmers('N', [d], prices, pays).single;
+    expect(n.netGrams, 100000);
+    expect(n.valueMillimes, 100000);
+    expect(n.paidMillimes, 50000);
+    expect(d.saleBuyerIds, ['W', 'N']);
+    expect(d.waitingBuyer, isFalse);
+  });
+
   test('deliveryPaidMillimes: tied payments first, in their order', () {
     Movement d(String id, int day) => Movement(
       id: id,

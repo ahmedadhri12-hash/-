@@ -20,12 +20,41 @@ import 'net_card.dart';
 /// One weighing line of the form: boxes on the scale, tare per box, gross
 /// and grade.
 class _Line {
-  _Line({String tare = '', this.variety})
-    : tare = TextEditingController(text: tare);
+  _Line({
+    String tare = '',
+    this.variety,
+    this.owner,
+    this.buyer,
+    this.waiting = false,
+  }) : tare = TextEditingController(text: tare);
   final boxes = TextEditingController();
   final TextEditingController tare;
   final gross = TextEditingController();
+  final ownBoxes = TextEditingController();
   String? variety;
+
+  /// Whose boxes: a buyer id, [agencyBoxOwner] or [farmerBoxOwner].
+  String? owner;
+
+  /// The buyer picked by hand (else the box owner when it is a buyer).
+  String? buyer;
+
+  /// «في انتظار مشتري» picked.
+  bool waiting;
+
+  /// Owner is a buyer (not the agency, not the farmer).
+  bool get ownerIsBuyer =>
+      owner != null && owner != agencyBoxOwner && owner != farmerBoxOwner;
+
+  /// Whom the dates are for; null while waiting for a buyer.
+  String? get buyerId => waiting ? null : buyer ?? (ownerIsBuyer ? owner : null);
+
+  /// Agency boxes among this weighing's (only for a buyer's boxes).
+  int? get ownBoxCount => !ownerIsBuyer || ownBoxes.text.trim().isEmpty
+      ? 0
+      : parseCount(ownBoxes.text);
+  bool get ownBoxesOk =>
+      ownBoxCount != null && (boxCount == null || ownBoxCount! <= boxCount!);
 
   int? get boxCount => parseCount(boxes.text);
   int? get tareGrams {
@@ -50,6 +79,7 @@ class _Line {
     boxes.dispose();
     tare.dispose();
     gross.dispose();
+    ownBoxes.dispose();
   }
 }
 
@@ -68,7 +98,6 @@ class DeliveryFormScreen extends ConsumerStatefulWidget {
 class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   /// The weighings; one for a delivery weighed at once.
   final _lines = <_Line>[_Line()];
-  final _ownBoxes = TextEditingController();
 
   /// Price of the first weighing's grade (the delivery's price).
   final _price = TextEditingController();
@@ -76,10 +105,10 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   /// Prices of the other grades when weighings differ in grade.
   final _extraPrices = <String, TextEditingController>{};
   String? _farmerId;
-  String? _factoryId;
 
-  /// Whose goods: null means the box owner [_factoryId].
-  String? _saleBuyerId;
+  /// The first weighing's box owner.
+  String? get _factoryId => _lines.first.owner;
+  set _factoryId(String? v) => _lines.first.owner = v;
   String? get _variety => _lines.first.variety;
   set _variety(String? v) => _lines.first.variety = v;
   bool _varietyTouched = false;
@@ -98,7 +127,6 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     for (final l in _lines) {
       l.dispose();
     }
-    _ownBoxes.dispose();
     _price.dispose();
     for (final c in _extraPrices.values) {
       c.dispose();
@@ -120,11 +148,14 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   }
 
   /// Empty = none of the boxes are the agency's.
-  int? get _ownBoxCount =>
-      _ownBoxes.text.trim().isEmpty ? 0 : parseCount(_ownBoxes.text);
-  bool get _ownBoxesOk =>
-      _ownBoxCount != null &&
-      (_boxCount == null || _ownBoxCount! <= _boxCount!);
+  /// Agency boxes over the weighings: those it owns outright and those
+  /// among a buyer's.
+  int get _agencyBoxCount => _lines.fold<int>(
+    0,
+    (t, l) =>
+        t +
+        (l.owner == agencyBoxOwner ? (l.boxCount ?? 0) : (l.ownBoxCount ?? 0)),
+  );
 
   /// Sum of the weighings' nets; null until every weighing is complete.
   int? get _rawNet {
@@ -279,7 +310,15 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
   void _addLine() {
     final last = _lines.last;
     setState(
-      () => _lines.add(_Line(tare: last.tare.text, variety: last.variety)),
+      () => _lines.add(
+        _Line(
+          tare: last.tare.text,
+          variety: last.variety,
+          owner: last.owner,
+          buyer: last.buyer,
+          waiting: last.waiting,
+        ),
+      ),
     );
   }
 
@@ -308,20 +347,32 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
     _initialized = true;
     if (existing != null) {
       _farmerId = existing.farmerId;
-      _factoryId = existing.buyerId;
-      _saleBuyerId = existing.saleBuyerId;
       final ws = existing.weighings ?? const <Weighing>[];
-      if (ws.length > 1) {
+      final owned = existing.hasOwnedWeighings;
+      if (ws.isNotEmpty) {
         _lines.removeAt(0).dispose();
         for (final w in ws) {
-          _lines.add(
-            _Line(tare: kgText(w.tareGrams), variety: w.variety)
-              ..boxes.text = '${w.boxCount}'
-              ..gross.text = kgText(w.grossGrams),
+          final l = _Line(
+            tare: kgText(w.tareGrams),
+            variety: w.variety,
+            // Weighings saved before owners: the delivery's owner and buyer.
+            owner: owned ? w.boxOwner : existing.buyerId,
+            buyer: owned ? w.buyerId : existing.saleBuyerId,
+            waiting: owned && w.buyerId == null,
           );
+          l.boxes.text = '${w.boxCount}';
+          l.gross.text = kgText(w.grossGrams);
+          if (w.ownBoxCount > 0) l.ownBoxes.text = '${w.ownBoxCount}';
+          _lines.add(l);
+        }
+        if (!owned && existing.ownBoxCount > 0) {
+          _lines.first.ownBoxes.text = '${existing.ownBoxCount}';
         }
       } else {
-        final line = _lines.first..variety = existing.variety;
+        final line = _lines.first
+          ..variety = existing.variety
+          ..owner = existing.buyerId
+          ..buyer = existing.saleBuyerId;
         line.boxes.text = '${existing.boxCount}';
         if (existing.tareGrams != null) {
           line.tare.text = kgText(existing.tareGrams!);
@@ -329,8 +380,10 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
         if (existing.grossGrams != null) {
           line.gross.text = kgText(existing.grossGrams!);
         }
+        if (existing.ownBoxCount > 0) {
+          line.ownBoxes.text = '${existing.ownBoxCount}';
+        }
       }
-      if (existing.ownBoxCount > 0) _ownBoxes.text = '${existing.ownBoxCount}';
       _syncExtraPrices();
       final p = prices[existing.id];
       if (p != null) {
@@ -374,15 +427,15 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
 
   bool get _valid =>
       _farmerId != null &&
-      _factoryId != null &&
       _lines.every(
         (l) =>
+            l.owner != null &&
             l.variety != null &&
             l.boxCount != null &&
+            l.ownBoxesOk &&
             l.tareGrams != null &&
             l.grossGrams != null,
       ) &&
-      _ownBoxesOk &&
       !_negative &&
       _pricesOk;
 
@@ -402,26 +455,28 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
         date: existing?.date ?? DateTime.now(),
         seasonId: existing?.seasonId ?? repo.seasonId,
         farmerId: _farmerId,
+        // Summary of the first weighing; the weighings hold the detail.
         buyerId: _factoryId,
-        saleBuyerId: _saleBuyerId == _factoryId ? null : _saleBuyerId,
+        saleBuyerId: first.buyerId == _factoryId ? null : first.buyerId,
         boxCount: _boxCount!,
-        ownBoxCount: _ownBoxCount!,
+        ownBoxCount: _agencyBoxCount,
         tareGrams: multi ? null : first.tareGrams,
         grossGrams: _lines.fold<int>(0, (t, l) => t + l.grossGrams!),
         variety: _variety,
         truck: existing?.truck,
         varietyLines: existing?.varietyLines,
-        weighings: multi
-            ? [
-                for (final l in _lines)
-                  Weighing(
-                    boxCount: l.boxCount!,
-                    tareGrams: l.tareGrams!,
-                    grossGrams: l.grossGrams!,
-                    variety: l.variety!,
-                  ),
-              ]
-            : null,
+        weighings: [
+          for (final l in _lines)
+            Weighing(
+              boxCount: l.boxCount!,
+              tareGrams: l.tareGrams!,
+              grossGrams: l.grossGrams!,
+              variety: l.variety!,
+              boxOwner: l.owner,
+              ownBoxCount: l.ownBoxCount!,
+              buyerId: l.buyerId,
+            ),
+        ],
         note: existing?.note ?? '',
         createdBy: existing?.createdBy ?? repo.uid,
       );
@@ -524,7 +579,6 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
       ..sort((a, b) => a.number.compareTo(b.number));
     final factories = boxOwnerBuyers(buyersA.requireValue, movements);
     final farmer = farmers.where((f) => f.id == _farmerId).firstOrNull;
-    final factory = factories.where((b) => b.id == _factoryId).firstOrNull;
     final varieties = {
       ...settingsA.requireValue.activeVarieties,
       ?_variety,
@@ -540,16 +594,24 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
             _farmerId!,
             movements.where((m) => m.id != widget.editId),
           );
-    String? boxWarning;
-    final fromFactory = (_boxCount ?? 0) - (_ownBoxCount ?? 0);
-    if (farmer != null && factory != null && fromFactory > 0) {
-      final has = held[factory.id] ?? 0;
-      final name = boxOwnerLabel(factory);
-      if (has == 0) {
-        boxWarning = S.notHisBoxes(name);
-      } else if (fromFactory > has) {
-        boxWarning = S.moreThanHeld(has, name);
+    final boxWarnings = <String>[];
+    if (farmer != null) {
+      final from = <String, int>{};
+      for (final l in _lines) {
+        if (!l.ownerIsBuyer) continue;
+        from[l.owner!] =
+            (from[l.owner!] ?? 0) + (l.boxCount ?? 0) - (l.ownBoxCount ?? 0);
       }
+      from.forEach((id, n) {
+        final b = factories.where((x) => x.id == id).firstOrNull;
+        if (b == null || n <= 0) return;
+        final has = held[id] ?? 0;
+        if (has == 0) {
+          boxWarnings.add(S.notHisBoxes(boxOwnerLabel(b)));
+        } else if (n > has) {
+          boxWarnings.add(S.moreThanHeld(has, boxOwnerLabel(b)));
+        }
+      });
     }
 
     String? pickErr(Object? v) =>
@@ -574,32 +636,8 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
             ),
             if (farmer != null)
               _holdingsView(held, names, buyersA.requireValue),
-            const SizedBox(height: 12),
-            PickerField<Buyer>(
-              key: const Key('factoryPicker'),
-              label: S.boxOwner,
-              items: factories,
-              labelOf: boxOwnerLabel,
-              value: factory,
-              errorText: pickErr(factory),
-              onChanged: (b) => setState(() {
-                _factoryId = b.id;
-                _factoryTouched = true;
-              }),
-            ),
-            const SizedBox(height: 12),
-            PickerField<Buyer>(
-              key: const Key('saleBuyerPicker'),
-              label: S.saleBuyerField,
-              items: buyersA.requireValue,
-              labelOf: (b) => b.name,
-              value: buyersA.requireValue
-                  .where((b) => b.id == (_saleBuyerId ?? _factoryId))
-                  .firstOrNull,
-              onChanged: (b) => setState(() => _saleBuyerId = b.id),
-            ),
-            const SizedBox(height: 12),
-            for (var i = 0; i < _lines.length; i++) _lineView(i, varieties),
+            for (var i = 0; i < _lines.length; i++)
+              _lineView(i, varieties, factories, buyersA.requireValue),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
@@ -637,28 +675,12 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
                   ),
                 ),
               ),
-            if ((ref.watch(sessionProvider).settings?.ownBoxes ?? 0) > 0 ||
-                _ownBoxes.text.trim().isNotEmpty) ...[
-              const SizedBox(height: 12),
-              NumberField(
-                key: const Key('ownBoxes'),
-                controller: _ownBoxes,
-                label: S.ownBoxCountField,
-                decimal: false,
-                onChanged: _rebuild,
-                errorText: !_showErrors || _ownBoxesOk
-                    ? null
-                    : _ownBoxCount == null
-                    ? S.numberBad
-                    : S.ownBoxesTooMany,
-              ),
-            ],
-            if (boxWarning != null)
+            for (var i = 0; i < boxWarnings.length; i++)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  boxWarning,
-                  key: const Key('boxOwnerWarning'),
+                  boxWarnings[i],
+                  key: Key(i == 0 ? 'boxOwnerWarning' : 'boxOwnerWarning:$i'),
                   style: const TextStyle(
                     fontFamily: appFontFamily,
                     fontSize: 16,
@@ -704,12 +726,58 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
 
   /// One weighing: boxes, tare, gross, grade, and its net when there are
   /// several. The first keeps the single-weighing keys.
-  Widget _lineView(int i, List<String> varieties) {
+  Widget _lineView(
+    int i,
+    List<String> varieties,
+    List<Buyer> factories,
+    List<Buyer> buyers,
+  ) {
     final l = _lines[i];
     final multi = _lines.length > 1;
     Key k(String name) => i == 0 ? Key(name) : Key('$name:$i');
     final agreed = _agreedOf(_farmerId)[l.variety] ?? 0;
+    final owners = [
+      for (final b in factories) b.id,
+      agencyBoxOwner,
+      farmerBoxOwner,
+    ];
+    String ownerLabel(String id) => id == agencyBoxOwner
+        ? S.agencyBoxes
+        : id == farmerBoxOwner
+        ? S.farmerOwnBoxes
+        : boxOwnerLabel(factories.firstWhere((b) => b.id == id));
+    final showOwn =
+        l.ownerIsBuyer &&
+        ((ref.watch(sessionProvider).settings?.ownBoxes ?? 0) > 0 ||
+            l.ownBoxes.text.trim().isNotEmpty);
     final fields = <Widget>[
+      PickerField<String>(
+        key: k('factoryPicker'),
+        label: S.boxOwner,
+        items: owners,
+        labelOf: ownerLabel,
+        value: owners.contains(l.owner) ? l.owner : null,
+        errorText: _showErrors && l.owner == null ? S.fieldRequired : null,
+        onChanged: (v) => setState(() {
+          l.owner = v;
+          if (i == 0) _factoryTouched = true;
+        }),
+      ),
+      const SizedBox(height: 12),
+      PickerField<String>(
+        key: k('saleBuyerPicker'),
+        label: S.saleBuyerField,
+        items: [for (final b in buyers) b.id, ''],
+        labelOf: (id) => id.isEmpty
+            ? S.waitingBuyer
+            : buyers.firstWhere((b) => b.id == id).name,
+        value: l.buyerId ?? (l.waiting || l.owner != null ? '' : null),
+        onChanged: (v) => setState(() {
+          l.waiting = v.isEmpty;
+          l.buyer = v.isEmpty ? null : v;
+        }),
+      ),
+      const SizedBox(height: 12),
       NumberField(
         key: k('boxes'),
         controller: l.boxes,
@@ -718,6 +786,21 @@ class _DeliveryFormScreenState extends ConsumerState<DeliveryFormScreen> {
         onChanged: _rebuild,
         errorText: _numErr(l.boxes.text, l.boxCount),
       ),
+      if (showOwn) ...[
+        const SizedBox(height: 12),
+        NumberField(
+          key: k('ownBoxes'),
+          controller: l.ownBoxes,
+          label: S.ownBoxCountField,
+          decimal: false,
+          onChanged: _rebuild,
+          errorText: !_showErrors || l.ownBoxesOk
+              ? null
+              : l.ownBoxCount == null
+              ? S.numberBad
+              : S.ownBoxesTooMany,
+        ),
+      ],
       const SizedBox(height: 12),
       NumberField(
         key: k('tare'),

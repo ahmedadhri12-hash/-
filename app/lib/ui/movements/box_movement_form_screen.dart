@@ -166,6 +166,13 @@ class _BoxMovementFormScreenState extends ConsumerState<BoxMovementFormScreen> {
           type: BuyerType.factory,
           name: S.agencyBoxes,
         ),
+      // His own boxes, brought with dates, go back to him.
+      if (widget.kind == MovementKind.farmerBoxesOut)
+        const Buyer(
+          id: farmerBoxOwner,
+          type: BuyerType.factory,
+          name: S.giveBackFarmerBoxes,
+        ),
       // Anyone may bring boxes; only box owners take them back or lend them.
       ...(widget.kind == MovementKind.factoryBoxesIn
           ? buyersA.requireValue

@@ -224,18 +224,32 @@ class VarietyLine {
   int get hashCode => Object.hash(variety, agencyNetGrams);
 }
 
-/// One weighing (وزنة) of a delivery unloaded in batches: its boxes, the
-/// tare per box, the gross on the scale and the grade.
+/// Box owner id of the farmer's own boxes on a delivery weighing: the agency
+/// owes them back to him.
+const farmerBoxOwner = '_farmer';
+
+/// One weighing (وزنة) of a delivery: its boxes, the tare per box, the gross
+/// on the scale and the grade; whose boxes they are ([boxOwner]: a buyer id,
+/// `_agency` or [farmerBoxOwner]; [ownBoxCount] of them the agency's when the
+/// owner is a buyer) and whom the dates are for ([buyerId]; null while
+/// waiting for a buyer). Weighings saved before owners existed have a null
+/// [boxOwner]: the delivery's own fields hold that.
 class Weighing {
   final int boxCount;
   final int tareGrams;
   final int grossGrams;
   final String variety;
+  final String? boxOwner;
+  final int ownBoxCount;
+  final String? buyerId;
   const Weighing({
     required this.boxCount,
     required this.tareGrams,
     required this.grossGrams,
     required this.variety,
+    this.boxOwner,
+    this.ownBoxCount = 0,
+    this.buyerId,
   });
 
   /// Null when the stored data yields a negative net.
@@ -252,13 +266,20 @@ class Weighing {
         tareGrams: m['tareGrams'] as int,
         grossGrams: m['grossGrams'] as int,
         variety: m['variety'] as String,
+        boxOwner: m['boxOwner'] as String?,
+        ownBoxCount: (m['ownBoxCount'] as int?) ?? 0,
+        buyerId: m['buyerId'] as String?,
       );
 
+  /// Stored inside a list: absent optional fields are left out.
   Map<String, dynamic> toMap() => {
         'boxCount': boxCount,
         'tareGrams': tareGrams,
         'grossGrams': grossGrams,
         'variety': variety,
+        if (boxOwner != null) 'boxOwner': boxOwner,
+        if (ownBoxCount > 0) 'ownBoxCount': ownBoxCount,
+        if (buyerId != null) 'buyerId': buyerId,
       };
 
   @override
@@ -267,9 +288,39 @@ class Weighing {
       other.boxCount == boxCount &&
       other.tareGrams == tareGrams &&
       other.grossGrams == grossGrams &&
-      other.variety == variety;
+      other.variety == variety &&
+      other.boxOwner == boxOwner &&
+      other.ownBoxCount == ownBoxCount &&
+      other.buyerId == buyerId;
   @override
-  int get hashCode => Object.hash(boxCount, tareGrams, grossGrams, variety);
+  int get hashCode => Object.hash(boxCount, tareGrams, grossGrams, variety,
+      boxOwner, ownBoxCount, buyerId);
+}
+
+/// A delivery's boxes and dates for one box owner and one buyer: each
+/// weighing of a delivery with owners, else the whole delivery (see
+/// [Movement.parts]).
+class DeliveryPart {
+  final int boxCount;
+  final int ownBoxCount;
+
+  /// A buyer id, `_agency`, [farmerBoxOwner], or null (no owner recorded).
+  final String? boxOwner;
+
+  /// Whom the dates are for; null with [waitingBuyer] when not chosen yet.
+  final String? buyerId;
+  final bool waitingBuyer;
+  final String? variety;
+  final int? netGrams;
+  const DeliveryPart({
+    required this.boxCount,
+    this.ownBoxCount = 0,
+    this.boxOwner,
+    this.buyerId,
+    this.waitingBuyer = false,
+    this.variety,
+    this.netGrams,
+  });
 }
 
 class Movement {
@@ -296,9 +347,10 @@ class Movement {
   final Truck? truck;
   final List<VarietyLine>? varietyLines;
 
-  /// Delivery weighed in several batches (two or more). Then [boxCount] and
-  /// [grossGrams] are the totals, [tareGrams] is null and [variety] is the
-  /// first weighing's grade; the net is the sum of the weighings' nets.
+  /// Delivery weighings. Then [boxCount] and [grossGrams] are the totals,
+  /// [tareGrams] is the tare when there is one weighing (else null), and
+  /// [variety], [buyerId], [saleBuyerId] are the first weighing's; the net
+  /// is the sum of the weighings' nets.
   final List<Weighing>? weighings;
   final String note;
 
@@ -362,6 +414,48 @@ class Movement {
       return null;
     }
   }
+
+  /// Whether the weighings carry their own box owner and buyer.
+  bool get hasOwnedWeighings =>
+      (weighings ?? const []).isNotEmpty && weighings!.first.boxOwner != null;
+
+  /// The delivery split by box owner and buyer: one part per weighing when
+  /// they carry owners, else a single part from the delivery's fields.
+  List<DeliveryPart> get parts {
+    if (hasOwnedWeighings) {
+      return [
+        for (final w in weighings!)
+          DeliveryPart(
+            boxCount: w.boxCount,
+            ownBoxCount: w.ownBoxCount,
+            boxOwner: w.boxOwner,
+            buyerId: w.buyerId,
+            waitingBuyer: w.buyerId == null,
+            variety: w.variety,
+            netGrams: w.netGrams,
+          ),
+      ];
+    }
+    return [
+      DeliveryPart(
+        boxCount: boxCount,
+        ownBoxCount: ownBoxCount,
+        boxOwner: buyerId,
+        buyerId: forBuyerId,
+        variety: variety,
+        netGrams: netGrams,
+      ),
+    ];
+  }
+
+  /// The buyers the dates go to, in weighing order.
+  List<String> get saleBuyerIds => {
+    for (final p in parts)
+      if (p.buyerId != null) p.buyerId!,
+  }.toList();
+
+  /// Some weighing still waits for a buyer.
+  bool get waitingBuyer => parts.any((p) => p.waitingBuyer);
 
   /// The delivery's grades, first weighing first, without repeats.
   List<String> get varieties {

@@ -45,6 +45,11 @@ class PendingListsScreen extends ConsumerWidget {
             )
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date));
+    final waiting =
+        active
+            .where((m) => m.kind == MovementKind.delivery && m.waitingBuyer)
+            .toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
     final trucks =
         active
             .where(
@@ -87,6 +92,35 @@ class PendingListsScreen extends ConsumerWidget {
                       formatDayMonth(m.date),
                       if (m.netGrams != null) formatKg(m.netGrams!),
                       ...m.varieties,
+                    ].join(' · '),
+                  ),
+                  onTap: () => context.push('/delivery/new?edit=${m.id}'),
+                ),
+            ],
+          ),
+          SectionCard(
+            key: const Key('waitingBuyerList'),
+            title: S.waitingBuyerDeliveries,
+            children: [
+              if (waiting.isEmpty) const Text(S.nothingPending, style: muted),
+              for (final m in waiting)
+                ListTile(
+                  key: Key('waiting:${m.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    farmers[m.farmerId] == null
+                        ? ''
+                        : S.farmerPick(
+                            farmers[m.farmerId]!.number,
+                            farmers[m.farmerId]!.name,
+                          ),
+                  ),
+                  subtitle: Text(
+                    [
+                      formatDayMonth(m.date),
+                      for (final p in m.parts)
+                        if (p.waitingBuyer && p.netGrams != null)
+                          '${formatKg(p.netGrams!)} ${p.variety ?? ''}'.trim(),
                     ].join(' · '),
                   ),
                   onTap: () => context.push('/delivery/new?edit=${m.id}'),

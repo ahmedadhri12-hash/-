@@ -763,6 +763,9 @@ class OwnerSections extends ConsumerWidget {
           (m) => m.kind == MovementKind.delivery && !prices.containsKey(m.id),
         )
         .length;
+    final waitingBuyer = active
+        .where((m) => m.kind == MovementKind.delivery && m.waitingBuyer)
+        .length;
     final pendingTrucks = active
         .where(
           (m) =>
@@ -848,7 +851,10 @@ class OwnerSections extends ConsumerWidget {
               ),
           ],
         ),
-        if (overdue.isNotEmpty || pendingDeliveries > 0 || pendingTrucks > 0)
+        if (overdue.isNotEmpty ||
+            pendingDeliveries > 0 ||
+            pendingTrucks > 0 ||
+            waitingBuyer > 0)
           _Section(
             title: S.alertsTitle,
             children: [
@@ -857,6 +863,11 @@ class OwnerSections extends ConsumerWidget {
               if (pendingDeliveries > 0)
                 _AlertLine(
                   S.pendingDeliveriesAlert(pendingDeliveries),
+                  onTap: () => context.push('/pending'),
+                ),
+              if (waitingBuyer > 0)
+                _AlertLine(
+                  S.waitingBuyerAlert(waitingBuyer),
                   onTap: () => context.push('/pending'),
                 ),
               if (pendingTrucks > 0)
