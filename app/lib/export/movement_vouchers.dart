@@ -1,4 +1,4 @@
-// Vouchers for a truck (فاتورة كاميو) and for boxes going in or out
+// Vouchers for a truck (فاتورة شاحنة) and for boxes going in or out
 // (بونو صناديق). Like the delivery voucher, rows are built by pure functions
 // so tests can read them without parsing the PDF.
 import 'dart:typed_data';
@@ -62,7 +62,7 @@ List<(String, String)> truckInvoiceLines({
   return [
     if (m.isCancelled) (S.receiptStatus, S.cancelledTag),
     (S.sellerField, sellerName),
-    (S.buyerField, buyerName),
+    (S.invoiceBuyerField, buyerName),
     (S.dateField, _fullDate(m.date)),
     if (t != null && t.plate.isNotEmpty) (S.plateField, t.plate),
     if (t != null && t.driverName.isNotEmpty)

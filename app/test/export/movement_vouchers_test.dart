@@ -48,7 +48,7 @@ void main() {
       truckInvoiceLines(m: _truck(), sellerName: 'وكالة', buyerName: 'معمل'),
     );
     expect(t, contains('${S.sellerField} وكالة'));
-    expect(t, contains('${S.buyerField} معمل'));
+    expect(t, contains('${S.invoiceBuyerField} معمل'));
     expect(t, contains('${S.receiptBoxes} 19'));
     expect(t, contains('${S.truckTotalWeight} 1000 كغ'));
     expect(t, isNot(contains(S.truckTotalMoney)));

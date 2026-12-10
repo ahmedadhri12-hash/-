@@ -112,7 +112,7 @@ class S {
   static const buyerType = 'النوع';
   static const buyerFactory = 'معمل';
   static const buyerPerson = 'شخص';
-  static const trucksTitle = 'الكاميونات';
+  static const trucksTitle = 'الشاحنات';
   static const buyerGradesTitle = 'الأصناف اللي يشريها';
   static const buyerGradesEmpty = 'ما تحدّدش حتى صنف.';
   static const buyerGradesEmptyOwner =
@@ -139,12 +139,12 @@ class S {
   static const editBoxSpec = 'بدّل مواصفات الصناديق';
   static const boxesBroughtIn = 'جاب في الكل';
   static const boxesReturnedToFactory = 'رجّعتلو فارغين';
-  static const boxesShippedFull = 'خرجو معبّيين في الكاميونات';
+  static const boxesShippedFull = 'خرجو معبّيين في الشاحنات';
   static const boxesLostTotal = 'ضايعين عند الفلاحة';
   static const boxesStillOwed = 'باقي عليّ نرجّعلو';
   static const boxPhotosTitle = 'صور الصناديق';
   static const noColor = 'بلا لون';
-  static const noTrucks = 'ما فما حتى كاميو';
+  static const noTrucks = 'ما فما حتى شاحنة';
   static String boxesCount(int n) => '$n صندوق';
   static const factoryWeight = 'وزن المعمل';
   static const saleValue = 'قيمة البيع';
@@ -175,7 +175,7 @@ class S {
       'المجموع: $boxes صندوق · قائم $gross';
   static String varietyPriceField(String v) => 'سوم $v (د/كغ)';
   static const gradeOnEveryWeighing = 'اختار الصنف في كل وزنة.';
-  static const truckLoadTitle = 'شنوّة في الكاميون';
+  static const truckLoadTitle = 'شنوّة في الشاحنة';
   static const personBoxesHint =
       'الصناديق متاع الشاري: تنفع للصافي برك، وما تتحسبش في الصناديق';
   static const tareKg = 'وزن الصندوق (كغ)';
@@ -194,7 +194,7 @@ class S {
   static const kindFarmerEmptyReturn = 'صناديق فارغة رجعت من الفلاح';
   static const kindBoxesLost = 'صناديق ضايعة';
   static const kindDelivery = 'مخطر';
-  static const kindShipment = 'كاميو';
+  static const kindShipment = 'شاحنة';
   static const boxMovementsTitle = 'حركة الصناديق';
   static const noBoxMovements = 'ما فما حتى حركة';
   static const fix = 'تصليح';
@@ -209,11 +209,11 @@ class S {
   static const movementNotAllowed = 'ما تنجمش تبدّل هذه الحركة';
 
   // Trucks (two-step) and pending lists
-  static const newTruck = 'كاميو جديد';
-  static const editTruck = 'تصليح الكاميو';
+  static const newTruck = 'شاحنة جديدة';
+  static const editTruck = 'تصليح الشاحنة';
   static const completeTruck = 'وزن المعمل والسوم';
   static const buyerField = 'الشاري';
-  static const plateField = 'نومرو الكاميو';
+  static const plateField = 'نومرو الشاحنة';
   static const driverNameField = 'اسم السائق';
   static const driverPhoneField = 'تلفون السائق';
   static const varietyLinesTitle = 'الصافي حسب الصنف (اختياري)';
@@ -235,7 +235,7 @@ class S {
   static String fullOfFactory(int n) =>
       'في الوكالة $n صندوق معبّي متاع هالمعمل';
   static const otherFullBoxes =
-      'الصناديق المعبّية الأخرى متاع معامل أخرى، ما تبعثهمش في هالكاميون:';
+      'الصناديق المعبّية الأخرى متاع معامل أخرى، ما تبعثهمش في هالشاحنة:';
   static String boxesExceedWarning(int count, int full) =>
       'الصناديق ($count) أكثر من الممتلئة في الوكالة ($full)';
   static const kgUnit = 'كغ';
@@ -245,7 +245,7 @@ class S {
   static const weightDifference = 'الفرق (وزن المعمل − صافي الوكالة)';
   static const pendingTitle = 'تستنّى';
   static const pendingDeliveries = 'مخاطر تستنّى السوم';
-  static const pendingTrucks = 'كاميونات تستنّى وزن المعمل';
+  static const pendingTrucks = 'شاحنات تستنّى وزن المعمل';
   static const waitingBuyerDeliveries = 'مخاطر في انتظار مشتري';
   static String waitingBuyerAlert(int n) => '$n مخاطر في انتظار مشتري';
   static const nothingPending = 'ما فما حتى حاجة تستنّى';
@@ -264,8 +264,8 @@ class S {
   static const expenseCategory = 'نوع المصروف';
   static const addCategory = 'زيد نوع';
   static const newCategoryField = 'النوع الجديد';
-  static const truckLinkField = 'كاميو (اختياري)';
-  static const noTruckLink = 'بدون كاميو';
+  static const truckLinkField = 'شاحنة (اختياري)';
+  static const noTruckLink = 'بدون شاحنة';
   static const noExpenses = 'ما فما حتى مصروف';
   static const expensesTotal = 'جملة المصاريف';
   static const afterLabour = 'بعد اليد العاملة';
@@ -372,14 +372,14 @@ class S {
   static const iOweFarmers = 'الفلاحة يسالوني';
   static const approxProfit = 'الربح التقريبي';
   static String unpricedDeliveries(int n) => '$n مخاطر بلا سوم';
-  static String trucksWithoutSale(int n) => '$n كاميونات بلا سوم';
+  static String trucksWithoutSale(int n) => '$n شاحنات بلا سوم';
   static const alertsTitle = 'تنبيه';
   static String overdueFarmers(int count, int days) =>
       '$count فلاحة عندهم صناديق من أكثر من $days أيام';
   static String pendingDeliveriesAlert(int n) => '$n مخاطر تستنّى السوم';
-  static String pendingTrucksAlert(int n) => '$n كاميونات تستنّى وزن المعمل';
+  static String pendingTrucksAlert(int n) => '$n شاحنات تستنّى وزن المعمل';
   static const homeNewDelivery = '+ مخطر جديد';
-  static const homeNewTruck = '+ كاميون';
+  static const homeNewTruck = '+ شاحنة';
   static const homeNewExpense = '+ مصروف';
   static const homePayment = '+ خلاص';
   static const homeDeliveryShort = '+ مخطر';
@@ -457,10 +457,11 @@ class S {
   static const signClient = 'إمضاء الحريف';
   static const signDriver = 'إمضاء السائق';
   static String deliveryNumberN(int n) => 'المخطر عدد $n';
-  static const truckInvoice = 'فاتورة كاميو';
+  static const truckInvoice = 'فاتورة شاحنة';
   static const boxVoucher = 'بونو صناديق';
   static const giveBackFarmerBoxesTitle = 'صناديق الفلاح رجعتلو';
   static const sellerField = 'البائع';
+  static const invoiceBuyerField = 'المشتري';
   static const truckWeight = 'الميزان';
   static const truckTotalWeight = 'الميزان الجملي';
   static const truckLineTotal = 'الجملة';
@@ -472,7 +473,7 @@ class S {
   static String exportFailed(String reason) => 'ما تصدّرش: $reason';
   static const sheetAccount = 'الحساب';
   static const sheetDeliveries = 'المخاطر';
-  static const sheetTrucks = 'الكاميونات';
+  static const sheetTrucks = 'الشاحنات';
   static const sheetPayments = 'الدفوعات';
   static const colDate = 'التاريخ';
   static const colStatus = 'الحالة';
@@ -483,7 +484,7 @@ class S {
   static const colPricePerKg = 'السوم (د/كغ)';
   static const colValue = 'القيمة (د)';
   static const colAmount = 'المبلغ (د)';
-  static const colPlate = 'نومرو الكاميو';
+  static const colPlate = 'نومرو الشاحنة';
   static const colDriver = 'السائق';
   static const colAgencyNetKg = 'صافي الوكالة (كغ)';
   static const colFactoryKg = 'وزن المعمل (كغ)';

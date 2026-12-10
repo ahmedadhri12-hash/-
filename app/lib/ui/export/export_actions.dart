@@ -9,7 +9,6 @@ import '../../data/providers.dart';
 import '../../domain/accounts.dart';
 import '../../domain/models.dart';
 import '../../export/excel_export.dart';
-import '../../domain/box_balances.dart' show agencyBoxOwner;
 import '../../export/movement_vouchers.dart';
 import '../../export/receipt_pdf.dart';
 import '../../export/share_file.dart';
@@ -213,11 +212,6 @@ Future<void> shareBoxVoucher(
     final farmers = ref.read(farmersProvider).value ?? const <Farmer>[];
     final agency = agencyNameOf(ref.read(sessionProvider).settings);
     final buyer = buyers.where((b) => b.id == m.buyerId).firstOrNull;
-    final owner = m.buyerId == agencyBoxOwner
-        ? S.agencyBoxes
-        : m.buyerId == farmerBoxOwner
-        ? S.farmerOwnBoxes
-        : buyer?.name;
     final String partyLabel, partyName, signer, subtitle;
     if (m.farmerId != null) {
       final f = farmers.where((f) => f.id == m.farmerId).firstOrNull;
@@ -225,7 +219,7 @@ Future<void> shareBoxVoucher(
       partyName = f == null ? '' : S.farmerPick(f.number, f.name);
       signer = S.signFarmer;
     } else {
-      partyLabel = S.buyerField;
+      partyLabel = S.invoiceBuyerField;
       partyName = buyer?.name ?? '';
       signer = buyer?.type == BuyerType.person ? S.signClient : S.signFactory;
     }
@@ -247,7 +241,6 @@ Future<void> shareBoxVoucher(
         subtitle: subtitle,
         partyLabel: partyLabel,
         partyName: partyName,
-        ownerName: m.farmerId != null ? owner : null,
         signer: signer,
         paper: paper,
       ),
