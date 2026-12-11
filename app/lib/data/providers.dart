@@ -75,6 +75,22 @@ final currentUserProvider = StreamProvider<AppUser?>((ref) {
       );
 });
 
+/// True while the owner setup call runs. Its first batch shows up locally
+/// (latency compensation) before the server has accepted it; reporting the
+/// session as ready then would leave the setup screen mid-call (hiding a
+/// later rejection), race seasonGuardProvider for the first season, and start
+/// listeners the rules deny until the owner exists on the server.
+class OwnerSetupBusy extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool busy) => state = busy;
+}
+
+final ownerSetupBusyProvider = NotifierProvider<OwnerSetupBusy, bool>(
+  OwnerSetupBusy.new,
+);
+
 enum SessionStatus { loading, signedOut, needsSetup, ready }
 
 class Session {
@@ -95,6 +111,10 @@ final sessionProvider = Provider<Session>((ref) {
     );
   }
   if (auth.value == null) return const Session(SessionStatus.signedOut);
+  // Keeps the setup screen (see redirectFor) until the setup is done.
+  if (ref.watch(ownerSetupBusyProvider)) {
+    return const Session(SessionStatus.loading);
+  }
 
   final settings = ref.watch(settingsProvider);
   if (settings.hasError) return const Session(SessionStatus.signedOut);

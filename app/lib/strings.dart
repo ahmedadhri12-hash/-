@@ -24,6 +24,15 @@ class S {
   static const usernameTaken = 'اسم المستعمل مأخوذ';
   static const notSignedIn = 'لازم تدخل أول';
   static const genericAuthError = 'صارت مشكلة، عاود مرة أخرى';
+  static const alreadySetUp =
+      'التطبيق عندو مالك من قبل. اطلب من المالك يعمللك حساب من الإعدادات، '
+      'وادخل بيه من صفحة الدخول';
+  static const tooManyAttempts = 'برشا محاولات، استنى شوية وعاود';
+  static const passwordSignInDisabled =
+      'الدخول بكلمة السر موش مفعّل في Firebase '
+      '(Authentication ← Sign-in method ← Email/Password)';
+  static const rulesRejected =
+      'Firebase رفض العملية: ثبّت إلي قواعد الأمان (Rules) منشورة كاملة';
 
   // Owner setup
   static const ownerSetupTitle = 'تجهيز حساب المالك';

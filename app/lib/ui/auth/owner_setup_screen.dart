@@ -37,6 +37,8 @@ class _OwnerSetupScreenState extends ConsumerState<OwnerSetupScreen> {
       _busy = true;
       _error = null;
     });
+    // Read before awaiting: the notifier outlives this screen.
+    final setupBusy = ref.read(ownerSetupBusyProvider.notifier)..set(true);
     try {
       await ref
           .read(authServiceProvider)
@@ -45,6 +47,7 @@ class _OwnerSetupScreenState extends ConsumerState<OwnerSetupScreen> {
     } on AuthFailure catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
+      setupBusy.set(false);
       if (mounted) setState(() => _busy = false);
     }
   }
