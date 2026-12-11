@@ -136,6 +136,56 @@ void main() {
       );
       expect((await db.collection('settings').get()).docs, isEmpty);
     });
+
+    test('on an agency that already has its owner: clear message, signed out',
+        () async {
+      await db.doc('settings/app').set({
+        'ownerUid': 'o1',
+        'activeSeasonId': 'sX',
+        'pendingWorkers': <String, bool>{},
+      });
+
+      await expectLater(
+        service.setupOwner('ali', 'secret1', 'علي'),
+        throwsA(
+          isA<AuthFailure>().having((e) => e.message, 'message', S.alreadySetUp),
+        ),
+      );
+      expect(auth.currentUser, isNull);
+      expect((await doc('settings/app'))!['ownerUid'], 'o1');
+      expect((await db.collection('users').get()).docs, isEmpty);
+    });
+
+    test('a username taken with another password says so', () async {
+      whenCalling(Invocation.method(#createUserWithEmailAndPassword, null))
+          .on(auth)
+          .thenThrow(FirebaseAuthException(code: 'email-already-in-use'));
+      whenCalling(Invocation.method(#signInWithEmailAndPassword, null))
+          .on(auth)
+          .thenThrow(FirebaseAuthException(code: 'invalid-credential'));
+
+      await expectLater(
+        service.setupOwner('boss', 'secret1', 'الباهي'),
+        throwsA(
+          isA<AuthFailure>().having((e) => e.message, 'message', S.usernameTaken),
+        ),
+      );
+      expect((await db.collection('settings').get()).docs, isEmpty);
+    });
+
+    test('Email/Password disabled in Firebase is named', () async {
+      whenCalling(Invocation.method(#createUserWithEmailAndPassword, null))
+          .on(auth)
+          .thenThrow(FirebaseAuthException(code: 'operation-not-allowed'));
+
+      await expectLater(
+        service.setupOwner('boss', 'secret1', 'الباهي'),
+        throwsA(
+          isA<AuthFailure>()
+              .having((e) => e.message, 'message', S.passwordSignInDisabled),
+        ),
+      );
+    });
   });
 
   group('interrupted setup resumes', () {

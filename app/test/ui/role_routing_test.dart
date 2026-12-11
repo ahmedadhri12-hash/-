@@ -251,6 +251,44 @@ void main() {
     expect(find.text(S.moneySection), findsOneWidget);
   });
 
+  test('session stays loading while the owner setup runs', () async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db, uid: 'owner1', role: 'owner');
+    final c = _container(db, _signedInAs('owner1'));
+    addTearDown(c.dispose);
+    c.listen(sessionProvider, (_, _) {});
+    await pumpEventQueue();
+    expect(c.read(sessionProvider).status, SessionStatus.ready);
+
+    c.read(ownerSetupBusyProvider.notifier).set(true);
+    expect(c.read(sessionProvider).status, SessionStatus.loading);
+    expect(redirectFor(c.read(sessionProvider), '/setup'), isNull);
+
+    c.read(ownerSetupBusyProvider.notifier).set(false);
+    await pumpEventQueue();
+    expect(c.read(sessionProvider).status, SessionStatus.ready);
+  });
+
+  testWidgets('owner setup on an agency that has its owner explains why',
+      (tester) async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db, uid: 'owner1', role: 'owner');
+    final auth = MockFirebaseAuth();
+    final c = await _pumpApp(tester, db, auth);
+    c.read(routerProvider).go('/setup');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(0), 'علي');
+    await tester.enterText(find.byType(TextField).at(1), 'ali');
+    await tester.enterText(find.byType(TextField).at(2), 'secret1');
+    await tester.tap(find.text(S.createOwner));
+    await tester.pumpAndSettle();
+
+    expect(_location(c), '/setup');
+    expect(find.text(S.alreadySetUp), findsOneWidget);
+    expect(auth.currentUser, isNull);
+  });
+
   testWidgets('a deactivated worker is not let in', (tester) async {
     final db = FakeFirebaseFirestore();
     await _seed(db, uid: 'w1', role: 'worker', active: false);

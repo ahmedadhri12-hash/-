@@ -164,11 +164,20 @@ class AuthService {
           return const AuthFailure(S.weakPassword);
         case 'network-request-failed':
           return const AuthFailure(S.needInternet);
+        case 'too-many-requests':
+          return const AuthFailure(S.tooManyAttempts);
+        case 'operation-not-allowed':
+          // Email/Password sign-in is not enabled in the Firebase console.
+          return const AuthFailure(S.passwordSignInDisabled);
       }
     }
     if (e is FirebaseException &&
         (e.code == 'unavailable' || e.code == 'deadline-exceeded')) {
       return const AuthFailure(S.needInternet);
+    }
+    if (e is FirebaseException && e.code == 'permission-denied') {
+      // The security rules refused: usually not (or not fully) published.
+      return const AuthFailure(S.rulesRejected);
     }
     return const AuthFailure(S.genericAuthError);
   }
@@ -206,7 +215,7 @@ class AuthService {
     final display = displayName.trim();
     if (display.isEmpty) throw const AuthFailure(S.fieldRequired);
     try {
-      final uid = await _ownerAccountUid(name, password);
+      final (uid, created) = await _ownerAccountUid(name, password);
 
       // Idempotent: an interrupted earlier setup may already have committed
       // batch 1 (settings + owner profile); never repeat it (it would be an
@@ -214,8 +223,16 @@ class AuthService {
       final existing = await _db
           .doc('${Paths.settings}/${Paths.settingsDocId}')
           .get();
+      final ownerUid = (existing.data()?['ownerUid'] as String?) ?? '';
+      if (ownerUid.isNotEmpty && ownerUid != uid) {
+        // The agency already has its owner (e.g. a worker tapped "first
+        // time"): the rules would reject the batch. Undo the account this
+        // attempt just made so the name stays free for the owner to use.
+        await _discardAccount(created);
+        throw const AuthFailure(S.alreadySetUp);
+      }
       final String seasonId;
-      if (existing.exists && existing.data()?['ownerUid'] == uid) {
+      if (ownerUid == uid) {
         seasonId = (existing.data()!['activeSeasonId'] as String?) ?? '';
         if (seasonId.isEmpty) throw const AuthFailure(S.genericAuthError);
       } else {
@@ -262,23 +279,44 @@ class AuthService {
   }
 
   /// Creates the owner's auth account; when a previous, interrupted setup
-  /// already created it, signs in to it instead.
-  Future<String> _ownerAccountUid(String name, String password) async {
+  /// already created it, signs in to it instead. Returns its uid and whether
+  /// this call created it.
+  Future<(String, bool)> _ownerAccountUid(String name, String password) async {
     final email = usernameToEmail(name);
     try {
       final cred = await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
-      return cred.user!.uid;
+      return (cred.user!.uid, true);
     } on FirebaseAuthException catch (e) {
       if (e.code != 'email-already-in-use') rethrow;
-      final cred = await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-      return cred.user!.uid;
+      try {
+        final cred = await _auth.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+        return (cred.user!.uid, false);
+      } on FirebaseAuthException catch (e2) {
+        // Another password: the name belongs to a different account (a
+        // worker, or an earlier attempt typed differently), not a login typo.
+        if (e2.code == 'wrong-password' || e2.code == 'invalid-credential') {
+          throw const AuthFailure(S.usernameTaken);
+        }
+        rethrow;
+      }
     }
+  }
+
+  /// Signs out of a setup that cannot go on; deletes the auth account first
+  /// when this attempt created it (best effort).
+  Future<void> _discardAccount(bool created) async {
+    if (created) {
+      try {
+        await _auth.currentUser?.delete();
+      } catch (_) {}
+    }
+    await _auth.signOut();
   }
 
   /// Owner only. Order matters: the pending flag must be committed on the
