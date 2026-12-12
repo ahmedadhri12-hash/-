@@ -4,6 +4,7 @@ import 'package:date_agency/app.dart';
 import 'package:date_agency/data/auth_service.dart';
 import 'package:date_agency/data/providers.dart';
 import 'package:date_agency/data/repositories.dart';
+import 'package:date_agency/data/signature_store.dart';
 import 'package:date_agency/domain/models.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -50,6 +51,7 @@ Future<ProviderContainer> pumpAt(
   required String uid,
   required String location,
   List overrides = const [],
+  SignatureStore? signatureStore,
   // false when something stays loading (a spinner never settles).
   bool settle = true,
 }) async {
@@ -60,6 +62,10 @@ Future<ProviderContainer> pumpAt(
       ),
       firestoreProvider.overrideWithValue(db),
       workerAccountCreatorProvider.overrideWithValue(_NoCreator()),
+      // No real files in widget tests: a store in memory, empty at start.
+      signatureStoreProvider.overrideWithValue(
+        signatureStore ?? MemorySignatureStore(),
+      ),
       ...overrides,
     ],
   );

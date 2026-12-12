@@ -88,6 +88,7 @@ Future<Uint8List> buildTruckInvoice({
   required String signer,
   ShipmentPrice? sale,
   VoucherPaper paper = VoucherPaper.a5,
+  Uint8List? agencySignature,
 }) {
   final lines = truckLines(m, sale: sale);
   final money = lines.any((l) => l.price != null);
@@ -125,6 +126,7 @@ Future<Uint8List> buildTruckInvoice({
     ],
     signers: [S.signAgency, signer],
     paper: paper,
+    agencySignature: agencySignature,
   );
 }
 
@@ -152,6 +154,7 @@ Future<Uint8List> buildBoxVoucher({
   required String signer,
   String? ownerName,
   VoucherPaper paper = VoucherPaper.a5,
+  Uint8List? agencySignature,
 }) => buildVoucherPdf(
   title: agencyName,
   subtitle: subtitle,
@@ -163,4 +166,5 @@ Future<Uint8List> buildBoxVoucher({
   ),
   signers: [S.signAgency, signer],
   paper: paper,
+  agencySignature: agencySignature,
 );

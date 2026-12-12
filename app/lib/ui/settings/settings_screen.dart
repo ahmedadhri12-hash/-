@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/auth_service.dart';
 import '../../data/providers.dart';
+import '../../data/signature_store.dart';
 import '../../domain/models.dart';
 import '../../strings.dart';
 import '../../theme.dart';
@@ -13,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import '../format.dart';
 import '../founder_credit.dart';
 import '../widgets/date_field.dart';
+import 'signature_screen.dart';
 
 /// Settings. The owner gets seasons, agency name, overdue days, the pickers'
 /// lists and workers; everyone gets About and sign out.
@@ -30,6 +32,7 @@ class SettingsScreen extends ConsumerWidget {
           if (isOwner) ...const [
             _SeasonSection(),
             _AgencySection(),
+            _SignatureSection(),
             _ListSection.varieties(),
             _ListSection.categories(),
             WorkersSection(),
@@ -327,6 +330,37 @@ class _SaveRowState extends State<_SaveRow> {
       ],
     ),
   );
+}
+
+/// "Ma signature": the owner's signature on vouchers printed from this phone.
+class _SignatureSection extends ConsumerWidget {
+  const _SignatureSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final png = ref.watch(savedSignatureProvider).value;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (png != null) ...[
+              SignatureOnVoucher(png: png),
+              const SizedBox(height: 8),
+            ],
+            FilledButton.tonalIcon(
+              key: const Key('maSignature'),
+              icon: const Icon(Icons.draw),
+              label: const Text(S.signatureTitle),
+              onPressed: () => context.push('/settings/signature'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _AgencySection extends ConsumerWidget {

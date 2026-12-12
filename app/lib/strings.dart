@@ -527,4 +527,38 @@ class S {
   static const activeTag = 'عادي';
   static const paymentFromBuyer = 'قبضنا';
   static const paymentToFarmer = 'خلّصنا';
+
+  // Ma signature (the owner's signature on vouchers)
+  static const signatureTitle = 'Ma signature';
+  static const signatureHint =
+      'تصحيحتك تتحط وحدها تحت "إمضاء صاحب الوكالة" في كل بونو تطبعو ولا '
+      'تبعثو من هذا التليفون. بلايص الفلاح والمعمل والسائق يقعدو فارغين.';
+  static const signatureNone = 'مازلت ما حطّيتش تصحيحتك.';
+  static const signatureTakePhoto = 'صوّر التصحيحة';
+  static const signatureFromGallery = 'من الصور';
+  static const signatureDraw = 'ارسمها بصبعك';
+  static const signatureRemove = 'نحّي التصحيحة';
+  static const signatureRemoveConfirm =
+      'تنحّي التصحيحة؟ البونوات الجايين يخرجو بلاصة الإمضاء فارغة.';
+  static const signaturePhotoTip =
+      'صحّح بستيلو كحل ولا زرق على ورقة بيضاء، وصوّرها من قريب في الضو، '
+      'وخلّي شوية بياض حولها.';
+  static const signaturePreviewTitle = 'هكا تبان في البونو';
+  static const signatureStrength = 'الخط الرقيق';
+  static const signatureStrengthLess = 'أقل';
+  static const signatureStrengthMore = 'أكثر';
+  static const signatureRotate = 'دوّر';
+  static const signatureRetake = 'عاود';
+  static const signatureWorking = 'قاعدين ننظّفو التصويرة...';
+  static const signatureSaved = 'التصحيحة تسجّلت. توة تخرج في البونوات.';
+  static const signatureRemoved = 'التصحيحة تنحّات.';
+  static const signatureNotFound =
+      'ما لقيناش تصحيحة في التصويرة. صوّرها من قريب على ورقة بيضاء، '
+      'وخلّي بياض حولها.';
+  static const signatureUnreadable = 'التصويرة ما تتقراش، جرّب وحدة أخرى.';
+  static const signatureDrawTitle = 'ارسم تصحيحتك';
+  static const signatureDrawHint = 'صحّح بصبعك فوق الخط.';
+  static const signatureClear = 'فسّخ';
+  static const signatureDrawEmpty = 'ارسم تصحيحتك الأول.';
+  static String signatureSaveFailed(String e) => 'ما تسجّلتش: $e';
 }

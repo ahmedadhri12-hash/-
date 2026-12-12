@@ -7,6 +7,8 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../strings.dart';
+
 /// A5 or A4 sheet, two A5 copies side by side on an A4 sheet, or the
 /// printable width of a 58 / 80 mm thermal roll.
 enum VoucherPaper {
@@ -72,6 +74,9 @@ PdfPageFormat _format(VoucherPaper p) => switch (p) {
 /// (label, value) record or a [VoucherTable] — then [footer] and a space for
 /// each of [signers] to sign. A5 and A4 run onto more pages when long; two
 /// copies on A4 are shrunk to fit; a roll is as long as needed.
+///
+/// [agencySignature] (a transparent PNG, "Ma signature") is drawn in the
+/// space of the [agencySigner] line; every other line stays empty.
 Future<Uint8List> buildVoucherPdf({
   required String title,
   required String subtitle,
@@ -79,7 +84,68 @@ Future<Uint8List> buildVoucherPdf({
   String? footer,
   List<String> signers = const [],
   VoucherPaper paper = VoucherPaper.a5,
+  Uint8List? agencySignature,
+  String agencySigner = S.signAgency,
 }) async {
+  final signed = agencySignature != null && agencySignature.isNotEmpty;
+  final small = paper == VoucherPaper.roll58;
+  final plainGap = small ? 28.0 : 30.0;
+  if (!signed) {
+    return (await _voucher(
+      title,
+      subtitle,
+      rows,
+      footer,
+      signers,
+      paper,
+      null,
+      agencySigner,
+      plainGap,
+    )).$1;
+  }
+  // With a signature the space above the lines grows so it reads at a
+  // natural size, unless that pushes a sheet voucher onto one more page:
+  // then it keeps the usual space.
+  final tall = await _voucher(
+    title,
+    subtitle,
+    rows,
+    footer,
+    signers,
+    paper,
+    agencySignature,
+    agencySigner,
+    small ? 32.0 : 40.0,
+  );
+  if (!paper.isSheet || paper == VoucherPaper.a5Twice || tall.$2 == 1) {
+    return tall.$1;
+  }
+  final usual = await _voucher(
+    title,
+    subtitle,
+    rows,
+    footer,
+    signers,
+    paper,
+    agencySignature,
+    agencySigner,
+    plainGap,
+  );
+  return usual.$2 < tall.$2 ? usual.$1 : tall.$1;
+}
+
+/// The voucher and its page count, with [signGap] above the signature lines.
+Future<(Uint8List, int)> _voucher(
+  String title,
+  String subtitle,
+  List<Object> rows,
+  String? footer,
+  List<String> signers,
+  VoucherPaper paper,
+  Uint8List? agencySignature,
+  String agencySigner,
+  double signGap,
+) async {
   final regular = pw.Font.ttf(
     await rootBundle.load('assets/fonts/Cairo-Regular.ttf'),
   );
@@ -91,6 +157,28 @@ Future<Uint8List> buildVoucherPdf({
   final doc = pw.Document(
     theme: pw.ThemeData.withFont(base: regular, bold: bold),
   );
+  final signature = agencySignature == null || agencySignature.isEmpty
+      ? null
+      : pw.MemoryImage(agencySignature);
+  // The signature sits on the line, as tall as the gap above it and never
+  // wider than most of its column.
+  pw.Widget signSpace(String signer) {
+    if (signature == null || signer != agencySigner) {
+      return pw.SizedBox(height: signGap);
+    }
+    return pw.SizedBox(
+      height: signGap,
+      child: pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 6),
+        child: pw.Image(
+          signature,
+          fit: pw.BoxFit.contain,
+          alignment: pw.Alignment.bottomCenter,
+        ),
+      ),
+    );
+  }
+
   pw.Widget row((String, String) r) {
     if (r == voucherDivider) return pw.Divider(thickness: 0.7, height: 8);
     if (isVoucherHeading(r)) {
@@ -206,7 +294,7 @@ Future<Uint8List> buildVoucherPdf({
                           fontWeight: pw.FontWeight.bold,
                         ),
                       ),
-                      pw.SizedBox(height: small ? 28 : 30),
+                      signSpace(s),
                       pw.Divider(thickness: 0.6, height: 2),
                     ],
                   ),
@@ -285,5 +373,6 @@ Future<Uint8List> buildVoucherPdf({
       ),
     );
   }
-  return doc.save();
+  final bytes = await doc.save();
+  return (bytes, doc.document.pdfPageList.pages.length);
 }

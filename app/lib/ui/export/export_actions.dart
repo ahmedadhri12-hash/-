@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../data/signature_store.dart';
 import '../../domain/accounts.dart';
 import '../../domain/models.dart';
 import '../../export/excel_export.dart';
@@ -124,6 +125,8 @@ Future<void> shareDeliveryReceipt(
     ]..sort((a, b) => a.date.compareTo(b.date));
     final index = all.indexWhere((x) => x.id == m.id);
     final agency = agencyNameOf(ref.read(sessionProvider).settings);
+    final signature = await agencySignatureFor(ref);
+    if (!context.mounted) return;
     await outputVoucher(
       context,
       ref,
@@ -135,6 +138,7 @@ Future<void> shareDeliveryReceipt(
         agencyName: agency,
         deliveryIndex: index < 0 ? null : index + 1,
         paper: paper,
+        agencySignature: signature,
       ),
       fileName: safeFileName('receipt-${farmer.number}-${_stamp(m.date)}.pdf'),
     );
@@ -183,6 +187,8 @@ Future<void> shareTruckInvoice(
     final buyers = ref.read(buyersProvider).value ?? const <Buyer>[];
     final buyer = buyers.where((b) => b.id == m.buyerId).firstOrNull;
     final agency = agencyNameOf(ref.read(sessionProvider).settings);
+    final signature = await agencySignatureFor(ref);
+    if (!context.mounted) return;
     await outputVoucher(
       context,
       ref,
@@ -193,6 +199,7 @@ Future<void> shareTruckInvoice(
         signer: signer,
         sale: includeMoney ? sale : null,
         paper: paper,
+        agencySignature: signature,
       ),
       fileName: safeFileName(
         'truck-${buyer?.name ?? ''}-${_stamp(m.date)}.pdf',
@@ -235,6 +242,8 @@ Future<void> shareBoxVoucher(
             MovementKind.farmerEmptyReturn => S.kindFarmerEmptyReturn,
             _ => '',
           }}';
+    final signature = await agencySignatureFor(ref);
+    if (!context.mounted) return;
     await outputVoucher(
       context,
       ref,
@@ -246,6 +255,7 @@ Future<void> shareBoxVoucher(
         partyName: partyName,
         signer: signer,
         paper: paper,
+        agencySignature: signature,
       ),
       fileName: safeFileName('boxes-${_stamp(m.date)}-${m.id}.pdf'),
     );

@@ -32,6 +32,7 @@ import 'ui/movements/truck_form_screen.dart';
 import 'ui/photos/photo_strip.dart';
 import 'ui/photos/photo_viewer_screen.dart';
 import 'ui/settings/settings_screen.dart';
+import 'ui/settings/signature_screen.dart';
 import 'ui/splash_screen.dart';
 import 'ui/staff/attendance_screen.dart';
 import 'ui/staff/staff_screen.dart';
@@ -139,7 +140,8 @@ String? redirectFor(Session session, String location) {
       // the owner's.
       final ownerOnly =
           RegExp(r'^/truck/[^/]+/complete$').hasMatch(location) ||
-          location == '/pending';
+          location == '/pending' ||
+          location == '/settings/signature';
       return (money || edit || history || ownerOnly) && !session.isOwner
           ? '/'
           : null;
@@ -284,6 +286,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             MovementHistoryScreen(movementId: st.pathParameters['id']!),
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: '/settings/signature',
+        builder: (_, _) => const SignatureScreen(),
+      ),
       GoRoute(path: '/export', builder: (_, _) => const ExportScreen()),
     ],
   );

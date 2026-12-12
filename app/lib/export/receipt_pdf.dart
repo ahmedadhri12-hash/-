@@ -113,6 +113,7 @@ Future<Uint8List> buildDeliveryReceipt({
   String agencyName = S.appTitle,
   int? deliveryIndex,
   VoucherPaper paper = VoucherPaper.a5,
+  Uint8List? agencySignature,
 }) {
   final ws = m.weighings ?? const <Weighing>[];
   final table = ws.length > 1;
@@ -191,5 +192,6 @@ Future<Uint8List> buildDeliveryReceipt({
     footer: S.receiptKeepNote,
     signers: const [S.signAgency, S.signFarmer],
     paper: paper,
+    agencySignature: agencySignature,
   );
 }
